@@ -1,187 +1,203 @@
 import AppKit
 import CoreBindings
 import Observation
-import Sparkle
 import SwiftUI
 
-/// Looks once a day for a newer version of the app, and installs it when somebody says so. Sparkle does the work and shows its
-/// own windows. The feed, the key and what is allowed are in Info.plist.
-@MainActor final class Updates: NSObject, SPUUpdaterDelegate {
-    private let model: AppModel
-    private let feed: String
-    private var updater: SPUUpdater?
-    private var windows: UpdateWindows?
+/// Looks once a day for a newer version of the app, and installs it when somebody says so.
+@MainActor @Observable final class Updates {
+    enum Stage: Equatable {
+        case looking, upToDate
+        case offered(Release)
+        case downloading(Double)
+        case checking
+        /// Everything is ready, but the app is needed: what is in use, by name.
+        case waiting([String])
+        case failed(UpdateFault)
+    }
+
+    private(set) var stage = Stage.looking
+    @ObservationIgnored private let model: AppModel
+    @ObservationIgnored private let source: ReleaseSource
+    @ObservationIgnored private let files: UpdateFiles
+    @ObservationIgnored private let version: String
+    /// Looks by itself, once a day.
+    @ObservationIgnored private var clock: Task<Void, Never>?
+    /// The one look or installation that is under way.
+    @ObservationIgnored private var work: Task<Void, Never>?
+    @ObservationIgnored private lazy var window = UpdateWindow(self)
 
     /// Nil outside of an app bundle, and for a development copy.
     init?(model: AppModel) {
-        guard Self.apply(to: Bundle.main.bundleIdentifier, environment: ProcessInfo.processInfo.environment),
-            let feed = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String
+        guard let id = Bundle.main.bundleIdentifier, Self.apply(to: id, environment: ProcessInfo.processInfo.environment),
+            let source = ReleaseSource(info: Bundle.main.infoDictionary), let version = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
         else { return nil }
-        self.model = model
-        self.feed = feed
-        super.init()
+        (self.model, self.source, self.version) = (model, source, version)
+        files = UpdateFiles(app: Bundle.main.bundleURL, bundleID: id)
         model.beforeRemoval = { [weak self] in await self?.end() }
         model.afterRefusedRemoval = { [weak self] in self?.start() }
     }
 
-    /// A development copy works in a folder of its own, but has the preferences of the real app, and Sparkle writes there.
+    /// A development copy works in a folder of its own, but has the preferences of the real app.
     static func apply(to bundle: String?, environment: [String: String]) -> Bool {
         bundle != nil && (bundle != Brand.bundleID || environment["OPENCROSS_HOME"] == nil)
     }
 
+    // MARK: Looking
+
     /// From now on it looks by itself. That fails silently: nobody has asked.
-    func start() { _ = try? begin() }
+    func start() {
+        guard clock == nil, !model.isLeaving else { return }
+        // Of an update that ended with this start, or that was never finished.
+        if work == nil { files.clean() }
+        clock = Task { [weak self] in
+            while !Task.isCancelled {
+                if let self, work == nil, Remembered.isDue { begin { await $0.look(byHand: false) } }
+                try? await Task.sleep(for: .seconds(3600))
+            }
+        }
+    }
 
     /// Asked for by hand, so there is an answer in any case.
     func check() {
+        guard !model.isLeaving else { return }
+        window.show()
+        guard work == nil else { return }
+        begin { await $0.look(byHand: true) }
+    }
+
+    private func begin(_ step: @escaping @MainActor (Updates) async -> Void) {
+        work = Task {
+            await step(self)
+            work = nil
+        }
+    }
+
+    private func look(byHand: Bool) async {
+        stage = .looking
         do {
-            guard let updater = try begin() else { return }
-            Task {
-                // Sparkle drops a request while it still ends the last look or works out when the next one is due.
-                let latest = ContinuousClock.now + .seconds(10)
-                while !updater.canCheckForUpdates, ContinuousClock.now < latest { try? await Task.sleep(for: .milliseconds(50)) }
-                guard !model.isLeaving else { return }
-                updater.checkForUpdates()
+            let release = try await latest()
+            Remembered.lookedNow()
+            guard Version.isNewer(release.version, than: version) else { return stage = .upToDate }
+            // Somebody may have asked while it looked by itself.
+            if !byHand, !window.isShown {
+                guard release.version != Remembered.skipped else { return }
+                // Never over the windows of another app.
+                while !NSApp.isActive { try await Task.sleep(for: .seconds(1)) }
             }
+            try Task.checkCancellation()
+            stage = .offered(release)
+            window.show()
         } catch {
-            UpdateAlert(error).ask()
+            fail(error)
         }
     }
 
-    /// Made only now: in its first seconds Sparkle shows at once what it finds, later when the person comes back to the app.
-    private func begin() throws -> SPUUpdater? {
-        if let updater { return updater }
-        // It writes preferences whenever it looks.
-        guard !model.isLeaving else { return nil }
-        let windows = UpdateWindows(model: model) { [weak self] in self?.check() }
-        let new = SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: windows, delegate: self)
-        // Otherwise the request would tell the person's languages.
-        new.httpHeaders = ["Accept-Language": "en"]
-        try new.start()
-        updater = new
-        self.windows = windows
-        return new
+    private func latest() async throws -> Release {
+        let data: Data
+        do {
+            let response: URLResponse
+            (data, response) = try await Self.session.data(from: source.latest)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateFault.notLooked }
+        } catch { throw UpdateFiles.fault(error, .notLooked) }
+        return try source.release(from: data)
     }
 
-    /// Before everything of ours is removed. When this returns, nothing is written any more, not even by a look that was under way.
-    func end() async {
-        // Released while it works, Sparkle goes on. A server that does not answer must not keep the removal waiting for ever.
-        let latest = ContinuousClock.now + .seconds(90)
-        while let updater, updater.sessionInProgress, ContinuousClock.now < latest {
-            windows?.callOff()
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        updater = nil
-        windows = nil
+    /// Keeps nothing, and does not tell the person's languages. macOS allows HTTPS only.
+    private static let session: URLSession = {
+        let settings = URLSessionConfiguration.ephemeral
+        settings.httpAdditionalHeaders = ["Accept-Language": "en"]
+        settings.urlCache = nil
+        settings.timeoutIntervalForRequest = 30
+        return URLSession(configuration: settings)
+    }()
+
+    private func fail(_ error: any Error) {
+        if !Task.isCancelled { stage = .failed(error as? UpdateFault ?? .notInstalled) }
     }
 
-    /// Asked first, so a preference cannot lead somewhere else.
-    func feedURLString(for updater: SPUUpdater) -> String? { feed }
+    // MARK: Answers
 
-    func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
-        windows?.finish()
-    }
-}
-
-/// Sparkle's windows. One click is enough, and the app restarts only when nobody needs it.
-@MainActor private final class UpdateWindows: SPUStandardUserDriver {
-    private let model: AppModel
-    private let tryAgain: @MainActor @Sendable () -> Void
-    /// Ends what is going on now, where Sparkle has a way to do that. It is used once.
-    private var cancel: (() -> Void)?
-    private var isWaiting = false
-    private var isDownloading = false
-
-    init(model: AppModel, tryAgain: @escaping @MainActor @Sendable () -> Void) {
-        self.model = model
-        self.tryAgain = tryAgain
-        super.init(hostBundle: .main, delegate: nil)
+    func install(_ release: Release) {
+        guard work == nil else { return }
+        begin { await $0.put(release) }
     }
 
+    func skip(_ release: Release) {
+        Remembered.skipped = release.version
+        window.close()
+    }
+
+    /// The window is closed. An update that only waits goes on, whatever else was going on is called off.
+    func dismissed() {
+        if case .waiting = stage { return }
+        work?.cancel()
+    }
+
+    func close() { window.close() }
+
+    /// Also one that waits.
     func callOff() {
-        let cancel = cancel
-        self.cancel = nil
-        cancel?()
+        work?.cancel()
+        window.close()
     }
 
-    /// The look is over.
-    func finish() { (cancel, isWaiting, isDownloading) = (nil, false, false) }
-
-    override func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {
-        cancel = cancellation
-        super.showUserInitiatedUpdateCheck(cancellation: cancellation)
+    /// Before everything of ours is removed. When this returns, nothing is written any more.
+    func end() async {
+        clock?.cancel()
+        clock = nil
+        let last = work
+        callOff()
+        await last?.value
+        files.clean()
     }
 
-    override func showUpdateFound(
-        with item: SUAppcastItem, state: SPUUserUpdateState, reply: @escaping (SPUUserUpdateChoice) -> Void
-    ) {
-        var isOpen = true
-        let answer = { [weak self] (choice: SPUUserUpdateChoice) in
-            guard isOpen else { return }
-            isOpen = false
-            self?.cancel = nil
-            reply(choice)
-        }
-        cancel = { answer(.dismiss) }
-        super.showUpdateFound(with: item, state: state, reply: answer)
-    }
+    // MARK: Installing
 
-    override func showDownloadInitiated(cancellation: @escaping () -> Void) {
-        isDownloading = true
-        cancel = cancellation
-        super.showDownloadInitiated(cancellation: cancellation)
-    }
-
-    override func showDownloadDidStartExtractingUpdate() {
-        cancel = nil
-        super.showDownloadDidStartExtractingUpdate()
-    }
-
-    /// The new version is there and checked. Sparkle would ask a second time.
-    override func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
-        // Whatever is not called off now is installed when the app quits. "Skip" is Sparkle's word for it at this point.
-        cancel = { reply(.skip) }
-        guard model.isInUse else { return install(reply) }
-        // Its window would say all the time that the update is being unpacked.
-        dismissUpdateInstallation()
-        isWaiting = true
-        Task {
-            sayWhy()
-            await model.untilNothingIsInUse()
-            install(reply)
+    private func put(_ release: Release) async {
+        stage = .downloading(0)
+        defer { if Task.isCancelled { files.clean() } }
+        do {
+            try files.canReplace()
+            let archive = try await files.load(release, with: Self.session) { @MainActor [weak self] part in self?.stage = .downloading(part) }
+            stage = .checking
+            let new = try await files.unpack(archive, of: release)
+            // Whoever quits while it waits is asked again at the next start.
+            Remembered.lookAtNextStart()
+            while model.isInUse {
+                stage = .waiting(model.inUse)
+                window.show()
+                try await model.untilNothingIsInUse()
+            }
+            try Task.checkCancellation()
+            // From here to the end of the app nothing else gets its turn.
+            let old = try files.replace(with: new)
+            do { try files.openAgain(old: old) } catch {
+                _ = try files.replace(with: old)
+                throw error
+            }
+            // Not in this task: before it ends, the app has work for the main actor.
+            RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } }
+        } catch {
+            guard !Task.isCancelled else { return }
+            files.clean()
+            fail(error)
+            window.show()
         }
     }
 
-    private func install(_ reply: (SPUUserUpdateChoice) -> Void) {
-        guard cancel != nil else { return }
-        cancel = nil
-        isWaiting = false
-        reply(.install)
-    }
-
-    /// "Check for Updates…" while one is under way.
-    override func showUpdateInFocus() {
-        if isWaiting { sayWhy() } else { super.showUpdateInFocus() }
-    }
-
-    private func sayWhy() {
-        guard model.isInUse else { return }
-        let alert = NSAlert()
-        alert.messageText = Strings.Update.waitsTitle
-        alert.informativeText = Strings.Update.waitsDetail(model.inUse)
-        NSApp.activate()
-        alert.runModal()
-    }
-
-    override func showUpdaterError(_ error: any Error, acknowledgement: @escaping () -> Void) {
-        cancel = nil
-        dismissUpdateInstallation()
-        let alert = UpdateAlert(error, isDownloading: isDownloading)
-        // First, so that its installer ends while the person reads. A new look that still finds it fails.
-        acknowledgement()
-        // Not in a task: while the alert is open, Sparkle has to get its turn to end.
-        RunLoop.main.perform { [tryAgain] in
-            MainActor.assumeIsolated { if alert.ask() { tryAgain() } }
+    /// In the preferences of the app, which are removed with everything else.
+    private enum Remembered {
+        private static var store: UserDefaults { .standard }
+        /// A clock that was wrong for a while must not keep it from looking.
+        static var isDue: Bool {
+            let past = Date.now.timeIntervalSince(store.object(forKey: "lastUpdateCheck") as? Date ?? .distantPast)
+            return past < 0 || past >= 86_400
+        }
+        static func lookedNow() { store.set(Date.now, forKey: "lastUpdateCheck") }
+        static func lookAtNextStart() { store.removeObject(forKey: "lastUpdateCheck") }
+        static var skipped: String? {
+            get { store.string(forKey: "skippedVersion") }
+            set { store.set(newValue, forKey: "skippedVersion") }
         }
     }
 }
@@ -197,12 +213,16 @@ extension AppModel {
         return (programs.map { Strings.Common.quoted($0.name) } + jobs).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
     }
 
-    func untilNothingIsInUse() async {
-        // The change is told just before it is made, and this goes on after it.
+    /// Ends early when the task is called off.
+    func untilNothingIsInUse() async throws {
         while isInUse {
-            await withCheckedContinuation { changed in
-                withObservationTracking { _ = isInUse } onChange: { changed.resume() }
+            try Task.checkCancellation()
+            let changes = AsyncStream<Void> { next in
+                withObservationTracking { _ = isInUse } onChange: { next.finish() }
             }
+            // The change is told just before it is made, and this goes on after it.
+            for await _ in changes {}
+            await Task.yield()
         }
     }
 }

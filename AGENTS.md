@@ -78,15 +78,15 @@ You need Xcode 27.2, Rust 1.98 or later installed with rustup, and 15 GB of free
 
 ## The two engines
 
-- Mach9 0.9.0-rc.1 on macOS 27, Mach9 0.4.0 on macOS 26.6 and later 26. The app chooses, and nobody is asked. A result on one says nothing about the other.
+- Mach9 0.9.0-rc.1 on macOS 27, Mach9 0.4.0 on macOS 26.6 and later 26. The app chooses, and nobody is asked. Try a change that touches the engine with both.
 - One table decides: `crates/oc-engine/data/engines.toml`, with addresses, hashes and what each engine can do. `tools/engines.py version` answers for this Mac.
 - After an update of macOS or the app, bottles move to the newer engine: on a copy, which has to prove itself first. They never move back.
 - The engine is used as published: never change it, sign it again or write into its folder. The app downloads it from its developer's release page.
 - **Wine, FEX and DXMT do not accept code written by AI. Nothing made with an agent may be sent to them:** no patch, no merge request, no report.
 - Stop a session with SIGTERM to its server, which saves the registry. `wineserver -k` can lose it. Programs log into a file that is open for reading too.
-- 0.4.0 has no Mullion, which is our Alternative graphics. We have run it only on a Mac with macOS 27, never on a real macOS 26.
+- 0.4.0 has no Mullion, which is our Alternative graphics. On a Mac with macOS 27, `--engine 0.4.0` runs it too.
 - Direct3D 12 is only for 64-bit programs, and Compatible graphics have none. `d3d12.dll` stays there without a device, because Unity 6 ends when it is missing.
-- Steam can hang at its first start, a fault of the engine. The helper then closes it and opens it again, once. Nobody has signed in or played a Steam game yet.
+- Steam can hang at its first start, a fault of the engine. The helper then closes it and opens it again, once.
 - Also broken in 0.9.0-rc.1: Paint.NET 5 (Direct2D), OpenTTD at some window widths, Unigine Valley with OpenGL. PowerShell is an empty stand-in, so we switch it off.
 - Never possible: Windows drivers, kernel anti-cheat, 16-bit programs. `crates/oc-help/data/` lists programs known not to work, and Windows components with hashes.
 
@@ -94,7 +94,7 @@ You need Xcode 27.2, Rust 1.98 or later installed with rustup, and 15 GB of free
 
 1. Set the version in `brand.toml` and the root `Cargo.toml`, run `cargo update --workspace --offline` and `tools/ffi.sh`, write `tools/release/notes/<version>.md`.
 2. Run `tools/check.sh --all`, then `tools/e2e/run.sh --all`, `--programs` and the damage tests with `--engine 0.9.0-rc.1` and with `--engine 0.4.0`.
-3. `tools/release/make.sh <key>` builds the app and the signed feed for updates into `dist/release/`. `tools/release/test.sh <app>` tries an update to it.
-4. Commit, tag `v<version>`, and publish what `make.sh` names as the latest release. The apps of all people look for `appcast.xml` there.
+3. `tools/release/make.sh` builds the app and its checksum into `dist/release/`. `tools/release/test.sh <app>` tries an update of it from a feed on this Mac.
+4. Commit, tag `v<version>`, and publish what `make.sh` names as the latest release. Every app installs from there what is newer than itself: `OpenCross.zip`.
 5. Never move or delete a released tag: the scenario `upgrade` builds that version and opens its library with the new one.
-6. The update key, logs, personal names, home folders and Windows programs never go into a commit or a release. The workflow on GitHub only builds.
+6. Logs, personal names, home folders and Windows programs never go into a commit or a release. The workflow on GitHub only builds.

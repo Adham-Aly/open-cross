@@ -25,10 +25,7 @@ Icons, test programs and all other test files were made for OpenCross.
 
 ## In the app
 
-The app contains [Sparkle](https://sparkle-project.org) 2.11.1, which installs updates: MIT, and other licences for parts of it. It is the finished
-framework of its makers, without the parts that this app does not need.
-
-The app also contains Rust packages and parts of the compilers. The complete list with every licence text is in the app: Help, Acknowledgements
+The app contains Rust packages and parts of the compilers. The complete list with every licence text is in the app: Help, Acknowledgements
 (`Contents/Resources/Acknowledgements.txt`). [tools/bundle/acknowledgements.py](tools/bundle/acknowledgements.py) makes it with every build from what is
 really linked, and the build stops when a text is missing. All of them allow use in an MIT project. The packages under MPL 2.0 (UniFFI) are used unchanged;
 their source code is at the addresses in that list.

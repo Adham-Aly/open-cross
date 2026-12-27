@@ -10,7 +10,7 @@ from _library import REGISTRY, Copy, Library
 from _probes import run
 
 OPENS_WINDOWS = True
-NEEDS_VERSION = "v0.1.0"
+NEEDS_VERSION = "v0.1.1"
 LIMIT = 3600
 
 KILLS = 8

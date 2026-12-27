@@ -34,22 +34,11 @@
 	<!-- A program that an installer starts itself belongs to this app until it ends, so macOS asks in this app's name. -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>A Windows program wants to use the microphone.</string>
-	<!-- Updates, by Sparkle. Nothing is installed or even shown that is not signed with our own key. -->
-	<key>SUFeedURL</key>
-	<string>https://github.com/{{repository}}/releases/latest/download/appcast.xml</string>
-	<key>SUPublicEDKey</key>
-	<string>{{update_key}}</string>
-	<key>SURequireSignedFeed</key>
-	<true/>
-	<key>SUVerifyUpdateBeforeExtraction</key>
-	<true/>
-	<key>SUAllowsPackageUpdates</key>
-	<false/>
-	<!-- It looks once a day without asking, and installs only what somebody has said yes to. -->
-	<key>SUEnableAutomaticChecks</key>
-	<true/>
-	<key>SUAllowsAutomaticUpdates</key>
-	<false/>
+	<!-- Updates: the app asks GitHub for the newest release of this one repository, and loads files only from there. -->
+	<key>OCLatestRelease</key>
+	<string>https://api.github.com/repos/{{repository}}/releases/latest</string>
+	<key>OCReleaseDownloads</key>
+	<string>https://github.com/{{repository}}/releases/download</string>
 	<!-- Rank Alternate: listed under "Open With", never the default. -->
 	<key>CFBundleDocumentTypes</key>
 	<array>

@@ -340,19 +340,19 @@ import Testing
     }
 
     /// It is closed first, and between the two calls an update could have closed the app.
-    @Test func anUpdateWaitsUntilTheSavesAreBack() async {
+    @Test func anUpdateWaitsUntilTheSavesAreBack() async throws {
         var open = Demo.notepad
         open.state = .running
         let fixture = await Fixture(Demo.library([open]))
         var asked: [String] = []
         let update = Task {
-            await fixture.model.untilNothingIsInUse()
+            try await fixture.model.untilNothingIsInUse()
             asked = fixture.core.calls
         }
         // Let it wait before anything ends.
         for _ in 0..<20 { await Task.yield() }
         await fixture.model.bringBack(Demo.savesCopy(open.name, path: "/d/saves", programs: [open.id]), to: open)
-        await update.value
+        try await update.value
         #expect(asked.suffix(2).map { $0.split(separator: " ")[0] } == ["stop", "bringSavesBack"])
         #expect(!fixture.model.isInUse)
     }

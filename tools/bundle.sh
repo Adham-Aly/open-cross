@@ -59,16 +59,6 @@ built="$(swift build "${swift_options[@]}" --show-bin-path)/OpenCross"
 rm -f "$built"                         # Swift does not notice a new Rust library, only a missing program
 tools/slot.sh swift swift build "${swift_options[@]}"
 cp "$built" "$app/Contents/MacOS/$name"
-# What installs updates. Its helpers for sandboxed apps and what only a compiler reads stay out, and as in the app, all is in English.
-sparkle="$app/Contents/Frameworks/Sparkle.framework"
-mkdir -p "$app/Contents/Frameworks"
-ditto "$(dirname "$built")/Sparkle.framework" "$sparkle"
-rm -rf "$sparkle/"{Headers,PrivateHeaders,Modules,XPCServices}
-rm -rf "$sparkle/Versions/B/"{Headers,PrivateHeaders,Modules,XPCServices,_CodeSignature}
-find "$sparkle/Versions/B/Resources" -name '*.lproj' ! -name Base.lproj ! -name en.lproj -prune -exec rm -rf {} +
-sparkle_programs=("$sparkle/Versions/B/"{Sparkle,Autoupdate,Updater.app/Contents/MacOS/Updater})
-# Not with `ditto --arch`: macOS 27.0 ignores it without a word.
-for file in "${sparkle_programs[@]}"; do lipo "$file" -thin arm64 -output "$file"; done
 
 step "Contents"
 /usr/bin/python3 tools/bundle/info_plist.py app/Resources/Info.plist brand.toml "$app/Contents/Info.plist"
@@ -81,22 +71,17 @@ codesign --remove-signature "$main"     # it would no longer fit after the next 
 otool -l "$main" | awk '/LC_RPATH/ { found = 1 } found && $1 == "path" { print $2; found = 0 }' | while read -r path; do
   install_name_tool -delete_rpath "$path" "$main"   # they lead to folders of this Mac
 done
-install_name_tool -add_rpath @executable_path/../Frameworks "$main"
 [ "$config" = debug ] || strip -rSTx "$main" "$bin/opencross-helper" "$bin/opencross-launcher"
 xattr -cr "$app"
 for program in "${programs[@]}"; do
   codesign -f -s - -o runtime -i "$bundle_id.${program#opencross-}" "$bin/$program"
 done
-for part in Autoupdate Updater.app; do codesign -f -s - -o runtime "$sparkle/Versions/B/$part"; done
-codesign -f -s - -o runtime "$sparkle"
 codesign -f -s - -o runtime --entitlements app/Resources/App.entitlements "$app"
 
 step "Checks"
-for file in "$main" "$bin/opencross-helper" "$bin/opencross-launcher" "${sparkle_programs[@]}"; do
+for file in "$main" "$bin/opencross-helper" "$bin/opencross-launcher"; do
   [ "$(lipo -archs "$file")" = arm64 ] || fail "$file is not built for Apple silicon"
-  known='/usr/lib/|/System/Library/'
-  case "$file" in "$main" | */Sparkle) known+='|@rpath/Sparkle\.framework/' ;; esac
-  if otool -L "$file" | tail -n +2 | grep -vE "^[[:space:]]+($known)"; then
+  if otool -L "$file" | tail -n +2 | grep -vE '^[[:space:]]+(/usr/lib/|/System/Library/)'; then
     fail "$file needs the libraries above, which other Macs do not have"
   fi
 done

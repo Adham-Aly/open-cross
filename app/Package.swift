@@ -19,10 +19,6 @@ let package = Package(
     platforms: [.macOS(minimum)],
     products: [.executable(name: "OpenCross", targets: ["OpenCross"])],
     targets: [
-        // Sparkle, which installs updates. As its makers offer it to this tool, without their whole repository.
-        .binaryTarget(
-            name: "Sparkle", url: "https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip",
-            checksum: "a2117a9371eae8058cee212525e16c0613b553ab068e66e70642e3b0a3ef9628"),
         .target(name: "opencrossFFI"),
         .target(
             name: "CoreBindings",
@@ -30,7 +26,7 @@ let package = Package(
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [.unsafeFlags(["-L\(rustLib)"]), .linkedLibrary("opencross_ffi")]
         ),
-        .target(name: "OpenCrossKit", dependencies: ["CoreBindings", "Sparkle"], swiftSettings: ours),
+        .target(name: "OpenCrossKit", dependencies: ["CoreBindings"], swiftSettings: ours),
         .executableTarget(
             name: "OpenCross", dependencies: ["OpenCrossKit"], swiftSettings: ours, linkerSettings: [.unsafeFlags(versions)]),
         // The header of oc-ffi-testing, which the tests' library adds to the core. Never part of the app.

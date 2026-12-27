@@ -3,7 +3,7 @@ import CoreBindings
 /// One named picture of the interface: a library, and what the user has open.
 struct DemoState: Sendable {
     enum Surface: Equatable { case window, settings, removal, help, acknowledgements
-        case topic(HelpTopic) }
+        case topic(HelpTopic), update(Updates.Stage) }
 
     let name: String
     var library = Demo.library()

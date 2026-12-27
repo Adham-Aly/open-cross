@@ -111,6 +111,7 @@ import SwiftUI
         case .help: HelpPage()
         case .topic(let topic): HelpText(topic: topic)
         case .acknowledgements: AcknowledgementsPage()
+        case .update(let stage): UpdatePage(stage: stage) { _ in }
         case .window:
             if let sheet = model.sheet { SheetContent(sheet: sheet) } else { RootView() }
         }

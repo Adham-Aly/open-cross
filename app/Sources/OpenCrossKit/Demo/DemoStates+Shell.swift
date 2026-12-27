@@ -1,4 +1,5 @@
 import CoreBindings
+import Foundation
 
 extension DemoState {
     static let shell: [DemoState] = [
@@ -34,6 +35,13 @@ extension DemoState {
             name: "engine-blocked",
             library: Library(
                 engine: .broken(message: engineBlocked), programs: [], jobs: [])),
+        update("looking", .looking),
+        update("current", .upToDate),
+        update("offered", .offered(Demo.release)),
+        update("downloading", .downloading(0.6)),
+        update("waiting", .waiting(["“Lantern Keep”", "“Paint”"])),
+        update("failed", .failed(.refused)),
+        update("needs-macos", .failed(.needsMacOS("28.0"))),
         DemoState(name: "settings", surface: .settings) { $0.storage = Demo.storage },
         removal("removal", .ready(Demo.removal(of: Demo.handful))),
         removal("removal-one", .ready(Demo.removal(of: [Demo.rally]))),
@@ -63,6 +71,8 @@ extension DemoState {
         state.prepare = { $0.add(["/Users/you/Downloads/Ember Rally.zip"]) }
         return state
     }
+
+    private static func update(_ name: String, _ stage: Updates.Stage) -> DemoState { DemoState(name: "update-\(name)", surface: .update(stage)) }
 
     private static func removal(_ name: String, _ removal: AppModel.Removal) -> DemoState {
         DemoState(name: name, surface: .removal) { $0.removal = removal }
@@ -110,4 +120,17 @@ extension DemoState {
         message.logPath = "/Users/you/Library/Logs/OpenCross/engine.log"
         return message
     }
+}
+
+extension Demo {
+    static let release = Release(
+        version: "1.2",
+        notes: """
+            **Faster, and easier to read**
+
+            - Programs open sooner after the first time, also those that bring a great many files with them.
+            - Cards say when a program was opened last.
+            - The [help](https://github.com/) explains how to bring back saves.
+            """,
+        archive: URL(filePath: "/"), size: 1, sha256: "")
 }

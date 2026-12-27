@@ -1,6 +1,6 @@
 """Updates the finished app from a feed on this Mac, and tries what must not work. tools/release/test.sh explains the command line.
 
-The app under test is the one of the release with another Info.plist: an identifier, a feed and a throw-away key of its own. So no
+The app under test is the one of the release with another Info.plist: an identifier and a feed of its own. So no
 preference of the real app is touched, and nothing in the app exists for this test. Its windows are read and pressed from inside.
 """
 import argparse
@@ -23,13 +23,12 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(ROOT / "tools/e2e/lib"), str(ROOT / "tools/e2e/scenarios")]
 import cleanup  # noqa: E402
-import feed  # noqa: E402
 import run  # noqa: E402
 from _library import Library  # noqa: E402
 from harness import Failure, Scenario  # noqa: E402
 
 ID = "local.opencross.update-test"
-OLD, NEW = "0.1.0", "0.1.1"
+OLD, NEW = "0.0.8", "0.0.9"
 NOTES = "**What is new**\n\n- A better Paint\n- Fewer clicks"
 CHECK, INSTALL, LATER, SKIP = "Check for Updates…", "Install Update", "Remind Me Later", "Skip This Version"
 WAITS = "updates when nothing is running"
@@ -71,24 +70,16 @@ class Bench:
     def __init__(self, t, options):
         self.t, self.options = t, options
         self.site, self.hand = t.home / "site", t.home / "hand"
-        for folder in (self.site, self.hand, t.home / "apps", t.home / "keys"):
+        for folder in (self.site, self.hand, t.home / "apps"):
             folder.mkdir()
         self.server = Server(self.site)
         self.library = t.home / "hand.dylib"
         subprocess.run(["/usr/bin/clang", "-fobjc-arc", "-dynamiclib", "-arch", "arm64", "-framework", "AppKit", HERE / "hand.m", "-o",
                         self.library], check=True)
-        self.keys = {name: self.key(name) for name in ("ours", "theirs")}
-        self.tool = feed.tool(options.build)
-        self.signer = feed.Signer(self.tool, t.home / "keys/ours")
-        self.archives = {version: self.archive(version) for version in (NEW, "0.0.9")}
+        self.archives = {version: self.archive(version) for version in (NEW, "0.0.7")}
 
-    def key(self, name):
-        made = subprocess.run(["/usr/bin/xcrun", "swift", HERE / "key.swift", "new", self.t.home / "keys" / name],
-                              check=True, stdout=subprocess.PIPE, text=True)
-        return made.stdout.strip()
-
-    def copy(self, version, folder, published=False):
-        """The app as somebody has it who got this version. `published`: it goes by the real feed and the real key."""
+    def copy(self, version, folder, published=False, **changed):
+        """The app as somebody has it who got this version. `published`: it goes by the real feed. `changed`: in its Info.plist."""
         source = self.options.newer if version == NEW and self.options.newer else self.options.app
         app = self.t.home / "apps" / folder / "OpenCross.app"
         app.parent.mkdir(parents=True)
@@ -102,26 +93,37 @@ class Bench:
             "LSEnvironment": {"OPENCROSS_HOME": str(self.t.home), "OC_HAND": str(self.hand), "DYLD_INSERT_LIBRARIES": str(self.library)},
         })
         if not published:
-            info.update({"SUFeedURL": f"{self.server.address}/appcast.xml", "SUPublicEDKey": self.keys["ours"]})
+            info.update({"OCLatestRelease": f"{self.server.address}/latest", "OCReleaseDownloads": f"{self.server.address}/download"})
+        info.update(changed)
         file.write_bytes(plistlib.dumps(info))
         rights = plistlib.loads(subprocess.run(["/usr/bin/codesign", "-d", "--entitlements", "-", "--xml", source], check=True,
                                                capture_output=True).stdout)
-        rights["com.apple.security.cs.allow-dyld-environment-variables"] = True
+        # For the library that presses its buttons.
+        rights.update({f"com.apple.security.cs.{right}": True for right in ("allow-dyld-environment-variables", "disable-library-validation")})
         file = self.t.home / "rights.plist"
         file.write_bytes(plistlib.dumps(rights))
         subprocess.run(["/usr/bin/codesign", "-f", "-s", "-", "-o", "runtime", "--entitlements", file, app], check=True, capture_output=True)
         return app
 
-    def archive(self, version):
-        app = self.copy(version, f"for {version}")
-        file = self.site / f"OpenCross-{version}.zip"
-        subprocess.run(["/usr/bin/ditto", "-c", "-k", "--keepParent", app, file], check=True)
+    def archive(self, version, spoil=lambda app: None, **changed):
+        """`spoil`: does something to the finished app or its folder, all of which is packed."""
+        app = self.copy(version, f"for {version}", **changed)
+        spoil(app)
+        file = self.t.home / f"{uuid.uuid4()}.zip"
+        subprocess.run(["/usr/bin/ditto", "-c", "-k", app.parent, file], check=True)
         shutil.rmtree(app.parent)
         return file
 
-    def offer(self, which=NEW, signer=None, **changed):
-        archive = self.archives[which]
-        feed.write(self.site / "appcast.xml", archive, f"{self.server.address}/{archive.name}", NOTES, signer or self.signer, **changed)
+    def offer(self, which=NEW, archive=None, **changed):
+        """What GitHub says about its newest release, and the file it gives. `changed`: in what it says."""
+        archive, tag = archive or self.archives[which], f"v{which}"
+        place = self.site / "download" / tag / "OpenCross.zip"
+        place.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(archive, place)
+        said = {"name": place.name, "size": archive.stat().st_size, "digest": f"sha256:{hashlib.sha256(archive.read_bytes()).hexdigest()}",
+                "browser_download_url": "https://example.com/elsewhere.zip", **changed}
+        (self.site / "latest").write_text(json.dumps({"tag_name": tag, "body": NOTES, "assets": [{"name": "SHA256SUMS", "size": 1}, said]}))
+        return place
 
     # ---- the running app ----
 
@@ -236,41 +238,37 @@ def offered_once_a_day(t, bench):
 def refused(t, bench):
     """Everything that must not be installed: a sentence for whoever has asked, and the app stays as it is."""
     app = bench.copy(OLD, "refusing")
-    theirs = feed.Signer(bench.tool, t.home / "keys/theirs")
-    damaged = bench.site / "damaged.zip"
-    content = bytearray(bench.archives[NEW].read_bytes())
-    content[len(content) // 2] ^= 0xFF
-    damaged.write_bytes(content)
-    good = bench.signer.archive(bench.archives[NEW])
-    text = bench.site / "appcast.xml"
-
-    def unsigned():
-        bench.offer()
-        text.write_text(text.read_text().split("<!-- sparkle-signatures")[0])
-
-    def tampered():
-        bench.offer()
-        text.write_text(text.read_text().replace("A better Paint", "Something else"))
-
-    cases = {
-        "damaged download": lambda: (bench.offer(signature=good), shutil.copy(damaged, bench.archives[NEW])),
-        "archive signed by others": lambda: bench.offer(signature=theirs.archive(bench.archives[NEW])),
-        "feed signed by others": lambda: bench.offer(signer=theirs),
-        "feed without a signature": unsigned,
-        "feed changed later": tampered,
-        "feed that is a web page": lambda: text.write_text("<html><body>Not found</body></html>"),
-        "no feed": text.unlink,
-        "an older version called a newer one": lambda: bench.offer("0.0.9", version="0.1.5"),
-    }
+    said = bench.site / "latest"
     whole = bench.archives[NEW].read_bytes()
-    bench.offer("0.0.9")
+    damaged = bytearray(whole)
+    damaged[len(damaged) // 2] ^= 0xFF
+
+    def changed_file(new):
+        (new / "Contents/Resources/Acknowledgements.txt").write_text("changed after it was signed")
+
+    archives = {
+        "another app": bench.archive(NEW, CFBundleIdentifier="com.example.other"),
+        "an app that was changed": bench.archive(NEW, changed_file),
+        "a file beside the app": bench.archive(NEW, lambda new: (new.parent / "beside.txt").write_text("beside")),
+        "a newer macOS": bench.archive(NEW, LSMinimumSystemVersion="99.0"),
+        "an older version called a newer one": bench.archives["0.0.7"],
+    }
+    cases = {
+        "damaged download": lambda: bench.offer().write_bytes(damaged),
+        "download cut off": lambda: bench.offer().write_bytes(whole[:-1000]),
+        "longer than it should be": lambda: bench.offer().write_bytes(whole + bytes(1000)),
+        **{name: functools.partial(bench.offer, archive=archive) for name, archive in archives.items()},
+        "no checksum": lambda: bench.offer(digest=None),
+        "a web page": lambda: said.write_text("<html><body>Not found</body></html>"),
+        "no answer": said.unlink,
+    }
+    bench.offer("0.0.7")
     bench.start(app)
     main = bench.look()["windows"]
     for name, prepare in cases.items():
         prepare()
         bench.press(CHECK)
         refuse(t, bench, name)
-        bench.archives[NEW].write_bytes(whole)
         t.equal((version_of(app), intact(app)), (OLD, True), f"the app after: {name}")
     # A download that was damaged on its way: trying again is all it takes.
     cases["damaged download"]()
@@ -278,8 +276,7 @@ def refused(t, bench):
     bench.wait_for_buttons(INSTALL, LATER)
     bench.press(INSTALL)
     bench.wait_for_buttons("Try Again")
-    time.sleep(2)
-    bench.archives[NEW].write_bytes(whole)
+    bench.offer()
     before = bench.pid()
     bench.press("Try Again")
     bench.wait_for_buttons(INSTALL, LATER)
@@ -290,7 +287,7 @@ def refused(t, bench):
     shutil.rmtree(app.parent)
     app = bench.copy(OLD, "refusing")
     bench.start(app)
-    bench.offer("0.0.9")
+    bench.offer("0.0.7")
     bench.press(CHECK)
     refuse(t, bench, "nothing newer")
     bench.server.shutdown()
@@ -316,8 +313,8 @@ def refuse(t, bench, name, again=False):
     with bench.explained():
         window = t.wait_for(f"a message about: {name}", answered, PATIENCE)
     print(f"{name}: {' / '.join(window['texts'])} {window['buttons']}")
-    if name in ("damaged download", "archive signed by others"):
-        t.check("does not come from" in " ".join(window["texts"]), "it does not say why")
+    if name in ("damaged download", "another app", "an app that was changed"):
+        t.check("is damaged or is not" in " ".join(window["texts"]), "it does not say why")
     # Trying again leads to the same answer here, so it is done once and then given up.
     if "Try Again" in window["buttons"] and not again:
         time.sleep(2)  # for reading
@@ -349,7 +346,7 @@ def data_removed(t, bench):
         written = preferences()
         bench.server.flows.set()
         t.stays(f"nothing is written, {name}", lambda: preferences() == written, 8)
-        t.check(not bench.has("Updating"), "the window of the update is still open")
+        t.check(not bench.has("the update"), "the window of the update is still open")
         bench.quit("Quit")  # the button of the last page
         t.stays("nothing is installed", lambda: version_of(app) == OLD and intact(app), 8)
         t.equal(preferences(), written, "preferences after the end")
@@ -367,9 +364,9 @@ def press_if_there(bench, title):
 
 
 def preferences():
-    """What Sparkle has noted. The windows note their sizes as well."""
+    """What the update has noted. The windows note their sizes as well."""
     said = subprocess.run(["/usr/bin/defaults", "export", ID, "-"], check=True, capture_output=True).stdout
-    return {key: value for key, value in plistlib.loads(said).items() if key.startswith("SU")}
+    return {key: value for key, value in plistlib.loads(said).items() if key in ("lastUpdateCheck", "skippedVersion")}
 
 
 def cannot_write(t, bench):
@@ -458,13 +455,15 @@ def downloaded(t, bench):
 
 
 def quit_while_waiting(t, bench, program):
-    """Whoever does not want to wait and quits gets the update as well. The program stays open."""
+    """Whoever does not want to wait and quits is asked again at the next start. The program stays open."""
     app = bench.copy(OLD, "quitting")
     until_it_waits(t, bench, app, program)
     running = t.engine_processes().keys()
     bench.quit()
-    t.wait_for("the new version to be in place", lambda: (app / "Contents/Info.plist").exists() and version_of(app) == NEW, PATIENCE)
-    t.check(intact(app), "the signature of the new version is damaged")
+    t.equal((version_of(app), intact(app)), (OLD, True), "the app")
+    bench.start(app)
+    bench.wait_for_buttons(INSTALL, LATER, SKIP)
+    bench.quit()
     t.check(running and running <= t.engine_processes().keys(), "the program was closed")
     close_programs(t)
     t.nothing_runs(PATIENCE)
@@ -478,28 +477,14 @@ def close_programs(t):
 
 
 def published(t, bench):
-    """After a release: an older copy finds it on GitHub, downloads, checks and installs it.
-
-    What it installs is the real app, which would open the real folders, so it must not start here. A program that is open holds
-    the update back, and whoever quits then gets the new version without it being opened.
-    """
-    t.set_up()
-    program = t.install(t.fixtures.hello("x86"))
+    """After a release: an older copy finds it on GitHub, loads and checks it. Only the last check fails, because what is published
+    is the real app and this copy has another identifier: installed, it would open the real folders."""
     app = bench.copy("0.0.1", "published", published=True)
-    until_it_waits(t, bench, app, program)
+    bench.start(app)
+    print("offered:", bench.wait_for_buttons(INSTALL, LATER, SKIP)["texts"])
+    refuse(t, bench, "another app")
     bench.quit()
-    released = plistlib.loads((bench.options.app / "Contents/Info.plist").read_bytes())
-    t.wait_for("the release to be in place", lambda: (app / "Contents/Info.plist").exists() and version_of(app) != "0.0.1", PATIENCE)
-    t.check(intact(app), "the signature of the release is damaged")
-    t.equal(contents(app), contents(bench.options.app), "what is installed, against what was made")
-    print("installed from GitHub:", released["CFBundleShortVersionString"])
-    close_programs(t)
-    t.nothing_runs(PATIENCE)
-
-
-def contents(app):
-    files = (path for path in app.rglob("*") if path.is_file() and not path.is_symlink())
-    return {str(path.relative_to(app)): hashlib.sha256(path.read_bytes()).hexdigest() for path in files}
+    t.equal((version_of(app), intact(app)), ("0.0.1", True), "the app")
 
 
 def nothing_about_the_person(t, asked):
@@ -512,7 +497,7 @@ def nothing_about_the_person(t, asked):
 
 
 def long_ago():
-    subprocess.run(["/usr/bin/defaults", "write", ID, "SULastCheckTime", "-date", "2026-01-01 00:00:00 +0000"], check=True)
+    subprocess.run(["/usr/bin/defaults", "write", ID, "lastUpdateCheck", "-date", "2026-01-01 00:00:00 +0000"], check=True)
 
 
 # ---- what it leaves on the Mac ----
@@ -571,11 +556,10 @@ def main():
     parser = argparse.ArgumentParser(prog="tools/release/test.sh")
     parser.add_argument("app", type=pathlib.Path, help="the app that tools/bundle.sh has made")
     parser.add_argument("--newer", type=pathlib.Path, help="a later one; otherwise the same with a higher number")
-    parser.add_argument("--build", type=pathlib.Path, required=True, help="the Swift build folder, for Sparkle's tools")
     parser.add_argument("--only", action="append", choices=CASES)
     parser.add_argument("--keep", action="store_true")
     options = parser.parse_args()
-    options.app, options.build = options.app.resolve(), options.build.resolve()
+    options.app = options.app.resolve()
     options.newer = options.newer and options.newer.resolve()
     options.engine, options.bin_dir = run.engines.choose("real"), None
     with run.built_programs(options) as programs:

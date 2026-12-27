@@ -3,6 +3,7 @@
 //
 // In $OC_HAND: `windows.json` says what is open now; a file `press` with the title of a button or menu item is carried out and removed.
 #import <AppKit/AppKit.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 static NSString *folder;
@@ -27,6 +28,28 @@ static NSArray<NSWindow *> *windows(void) {
     return [NSApp.windows filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSWindow *w, id _) { return w.visible && w.contentView; }]];
 }
 
+static NSString *words(id element, SEL attribute) {
+    id value = [element respondsToSelector:attribute] ? ((id (*)(id, SEL))objc_msgSend)(element, attribute) : nil;
+    if ([value isKindOfClass:NSAttributedString.class]) value = [value string];
+    return [value isKindOfClass:NSString.class] && [value length] ? value : nil;
+}
+
+// SwiftUI's texts and buttons are no views. They are found as VoiceOver finds them.
+// `seen` keeps them alive: some are made anew for each question, and two could get the same address.
+static void listDrawn(id element, NSHashTable *seen, NSMutableArray *texts, NSMutableArray *buttons) {
+    if ([seen containsObject:element]) return;
+    [seen addObject:element];
+    NSString *role = words(element, @selector(accessibilityRole));
+    NSString *said = words(element, @selector(accessibilityLabel)) ?: words(element, @selector(accessibilityTitle));
+    BOOL isText = [role isEqual:NSAccessibilityStaticTextRole] || [role isEqual:@"AXHeading"];
+    if (isText) said = words(element, @selector(accessibilityValue)) ?: said;
+    NSMutableArray *list = isText ? texts
+        : [role isEqual:NSAccessibilityButtonRole] && [element isAccessibilityEnabled] ? buttons : nil;
+    if (said && ![list containsObject:said]) [list addObject:said];
+    if ([element respondsToSelector:@selector(accessibilityChildren)])
+        for (id child in [element accessibilityChildren]) listDrawn(child, seen, texts, buttons);
+}
+
 static NSDictionary *described(NSWindow *window) {
     NSMutableArray *texts = [NSMutableArray array], *buttons = [NSMutableArray array];
     for (NSView *view in views(window.contentView)) {
@@ -35,6 +58,9 @@ static NSDictionary *described(NSWindow *window) {
         if (text.length) [texts addObject:text];
         if ([view isKindOfClass:NSButton.class] && [(NSButton *)view title].length && [(NSButton *)view isEnabled]) [buttons addObject:[(NSButton *)view title]];
     }
+    // Only the window of the update is read this way: the library has thousands of parts.
+    if ([window.title isEqual:@"Software Update"])
+        listDrawn(window.contentView, [NSHashTable hashTableWithOptions:NSPointerFunctionsStrongMemory | NSPointerFunctionsObjectPointerPersonality], texts, buttons);
     return @{@"title": window.title ?: @"", @"texts": texts, @"buttons": buttons};
 }
 
@@ -51,7 +77,6 @@ static NSMenuItem *item(NSMenu *menu, NSString *title) {
     return nil;
 }
 
-// SwiftUI's buttons are no views. They are found as VoiceOver finds them.
 static BOOL pressDrawn(id element, NSString *title, NSMutableSet *seen, NSMutableArray *labels) {
     NSValue *known = [NSValue valueWithNonretainedObject:element];
     if ([seen containsObject:known]) return NO;
@@ -131,7 +156,7 @@ __attribute__((constructor)) static void begin(void) {
     showWindow = (void *)method_setImplementation(class_getInstanceMethod(NSWindow.class, @selector(orderWindow:relativeTo:)), (IMP)showUnseen);
     // SwiftUI describes its buttons only when it believes that something like VoiceOver is listening.
     [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidFinishLaunchingNotification object:nil queue:nil usingBlock:^(NSNotification *_) {
-        [NSApp performSelector:NSSelectorFromString(@"accessibilitySetValue:forAttribute:") withObject:@YES withObject:@"AXEnhancedUserInterface"];
+        ((void (*)(id, SEL, id, id))objc_msgSend)(NSApp, NSSelectorFromString(@"accessibilitySetValue:forAttribute:"), @YES, @"AXEnhancedUserInterface");
     }];
     // In the modes of a modal alert as well.
     [NSRunLoop.mainRunLoop addTimer:[NSTimer timerWithTimeInterval:0.2 repeats:YES block:^(NSTimer *_) { look(); }] forMode:NSRunLoopCommonModes];
