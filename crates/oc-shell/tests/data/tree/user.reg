@@ -1,0 +1,44 @@
+WINE REGISTRY Version 2
+;; All keys relative to REGISTRY\\User\\S-1-5-21-0-0-0-1000
+
+#arch=win64
+
+[Control Panel\\International\\\xd83c\xdf0e\xd83c\xdf0f\xd83c\xdf0d] 1798165330
+#time=1dd9416becd23f8
+"Currencies"="USD"
+
+[Control Panel\\Mouse] 1798165330
+#time=1dd9416bedbf81a
+"ActiveWindowTracking"=dword:00000000
+"DoubleClickHeight"="4"
+"DoubleClickSpeed"="500"
+"DoubleClickWidth"="4"
+"MouseHoverHeight"="4"
+"MouseHoverTime"="400"
+"MouseHoverWidth"="4"
+"MouseSensitivity"="10"
+"MouseSpeed"="1"
+"MouseThreshold1"="6"
+"MouseThreshold2"="10"
+"SnapToDefaultButton"="0"
+"SwapMouseButtons"="0"
+
+[Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PerUser] 1798166418
+#time=1dd941947606de0
+"DisplayName"="Per User"
+"InstallLocation"=str(2):"%LocalAppData%\\Programs\\Per User"
+"QuietUninstallString"="q"
+"UninstallString"="C:\\users\\user\\AppData\\Local\\Programs\\Per User\\un.exe"
+
+[Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PerUser\\Sub] 1798166418
+#time=1dd941947606e76
+"DisplayName"="Not an entry"
+
+[Software\\Wine\\Drivers] 1798166414
+#time=1dd941944d71222
+"Graphics"="null"
+
+[Software\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PerUser32] 1798166418
+#time=1dd941947606d04
+"DisplayName"="Per User 32"
+

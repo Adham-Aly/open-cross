@@ -1,0 +1,25 @@
+[package]
+name = "oc-launchers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+oc-bottles.workspace = true
+oc-model.workspace = true
+oc-proc.workspace = true
+oc-shell.workspace = true
+objc2-core-foundation.workspace = true
+plist.workspace = true
+rustix.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+image.workspace = true
+oc-testkit.workspace = true
+tempfile.workspace = true

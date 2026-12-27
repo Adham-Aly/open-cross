@@ -1,0 +1,24 @@
+[package]
+name = "oc-ffi-testing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "opencross_ffi_testing"
+crate-type = ["staticlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+oc-app.workspace = true
+oc-bottles.workspace = true
+oc-ffi.workspace = true
+oc-launchers.workspace = true
+oc-model.workspace = true
+oc-testkit.workspace = true
+serde_json.workspace = true
+uniffi.workspace = true

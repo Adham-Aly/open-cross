@@ -1,0 +1,12 @@
+schema = 1
+program = "5d1c7a52-0d0a-4a53-8d6f-2f7f3f0b6b1e"
+tree = 2
+main_pid = 65516
+main_start = 1798163486123456
+owns_session = true
+started = 1798163486
+ended = 1798163977
+window_seen = true
+outcome = "ended"
+acknowledged = false
+log = "/Users/you/Library/Application Support/OpenCross/logs/5d1c7a52-0d0a-4a53-8d6f-2f7f3f0b6b1e/1798163486.log"

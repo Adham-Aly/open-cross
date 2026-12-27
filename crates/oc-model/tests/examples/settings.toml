@@ -1,0 +1,5 @@
+schema = 1
+files_dir = "/Users/you/OpenCross"
+launchers_dir = "/Users/you/Applications/OpenCross Apps"
+steam_dir = "/Users/you/OpenCross/Games/Steam"
+engine = "mach9-0.9.0-rc.1"

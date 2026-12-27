@@ -1,0 +1,31 @@
+schema = 1
+id = "0b6f6d0e-52b1-4c0f-9d0e-7a3f1f0a9c11"
+name = "Notepad++"
+kind = "program"
+engine = "mach9-0.9.0-rc.1"
+live_tree = 2
+previous_tree = 1
+files_folder = "Notepad++"
+high_resolution = false
+fast_sync = true
+language = ""
+
+[[folder]]
+letter = "M"
+path = "/Users/you/Music"
+writable = false
+
+[[program]]
+id = "5d1c7a52-0d0a-4a53-8d6f-2f7f3f0b6b1e"
+name = "Notepad++"
+target = { type = "windows", path = 'C:\Program Files\Notepad++\notepad++.exe' }
+args = []
+work_dir = ""
+arch = "x64"
+class = "app"
+shown = true
+fixes = []
+
+[program.settings]
+graphics = "automatic"
+maths = "automatic"

@@ -1,0 +1,4 @@
+disallowed-methods = [
+  { path = "libc::newlocale", reason = "damages memory when two threads use it at the same time (macOS 27)" },
+  { path = "libc::setlocale", reason = "changes the whole process and is not safe with threads" },
+]

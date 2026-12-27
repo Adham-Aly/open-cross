@@ -1,0 +1,99 @@
+# Programs known not to work, or that may punish the player for trying. Read by `notices.rs`.
+#
+# `steam`: Steam numbers. `files`: file names in lower case; a `*` at the end stands for anything. `companies`: the maker's
+# name in the file, in lower case. One match is enough. `page`: where the maker offers something that
+# works. `source` was opened on `date` and says what `text` rests on.
+
+[[notice]]
+steam = []
+files = ["install valorant*", "valorant*"]
+companies = []
+level = "blocked"
+text = "VALORANT needs its anti-cheat’s Windows driver. Windows drivers cannot run on a Mac."
+source = "https://support.riotgames.com/en-us/riot/performance/what-is-vanguard"
+date = "2026-12-24"
+
+# The Mac version: https://support.riotgames.com/en-us/league-of-legends/performance/minimum-and-recommended-system-requirements-league-of-legends
+[[notice]]
+steam = []
+files = ["install league of legends*", "leagueclient*"]
+companies = []
+level = "blocked"
+text = "The Windows version of League of Legends needs a Windows driver, which cannot run on a Mac. There is a version for the Mac."
+source = "https://support.riotgames.com/en-us/riot/performance/what-is-vanguard"
+date = "2026-12-24"
+
+[[notice]]
+steam = []
+files = ["robloxplayer*", "robloxstudio*"]
+companies = ["roblox corporation"]
+level = "blocked"
+text = "Roblox does not let its Windows version run this way. There is a version for the Mac."
+source = "https://devforum.roblox.com/t/the-new-roblox-64-bit-byfron-client-forbids-wine-users-from-using-it-most-likely-unintentional/2305528"
+date = "2026-12-24"
+
+[[notice]]
+steam = [1172470]
+files = []
+companies = []
+level = "blocked"
+text = "Apex Legends needs its anti-cheat’s Windows driver. Windows drivers cannot run on a Mac."
+source = "https://store.steampowered.com/app/1172470/"
+date = "2026-12-24"
+
+[[notice]]
+steam = [2807960]
+files = []
+companies = []
+level = "blocked"
+text = "Battlefield 6 needs its anti-cheat’s Windows driver and a PC security feature. Neither exists on a Mac."
+source = "https://store.steampowered.com/app/2807960/"
+date = "2026-12-24"
+
+# Warzone and Black Ops 7 start through the first one or on their own.
+[[notice]]
+steam = [1938090, 1962663, 3606480]
+files = []
+companies = []
+level = "blocked"
+text = "This Call of Duty needs its anti-cheat’s Windows driver and a PC security feature. Neither exists on a Mac."
+source = "https://store.steampowered.com/app/1938090/"
+date = "2026-12-24"
+
+# Its developer: "Steam Deck and Linux compatibility remains unchanged." No word about the Mac.
+[[notice]]
+steam = [553850]
+files = []
+companies = []
+level = "warning"
+text = "This game’s anti-cheat may refuse to run here, and some games ban accounts."
+source = "https://store.steampowered.com/news/app/553850/view/713415392836453548"
+date = "2026-12-24"
+
+# In January 2025 players on Macs were banned by mistake; the bans were lifted.
+[[notice]]
+steam = [2767030]
+files = []
+companies = []
+level = "warning"
+text = "This game’s anti-cheat may refuse to run here, and some games ban accounts."
+source = "https://www.gamingonlinux.com/2025/01/marvel-rivals-team-issue-a-statement-on-recent-bans-for-steam-deck-and-macos-players"
+date = "2026-12-24"
+
+# Version 5.2.1 was tried here with every graphics setting. It ended within seconds each time, for one of two faults of the
+# engine's Direct2D: an effect that is not there (D2D1Histogram, asked for with GetEffectProperties), or a crash because
+# d2d_effect_create uses what an effect's factory gives without asking it for ID2D1EffectImpl. Behind them, DrawImage draws
+# no effect at all.
+# The maker's separate edition for Wine (paint.net.5.201.9838.36058.….zip was tried) brings its own Direct2D. Without the
+# argument it ends too, because it looks for a graphics adapter that only its installer for Linux adds. With it, it opens,
+# edits and saves pictures, but first says that it cannot open the argument as a file. Once installed, both have the same
+# file name and the same numbers, so the text has to be right for both.
+[[notice]]
+steam = []
+files = ["paint.net.5.*", "paintdotnet*"]
+companies = []
+level = "warning"
+text = "Paint.NET 5 closes right after opening. Only its maker’s test version works here, with /disableSwapChains as an argument in Advanced."
+page = "https://github.com/paintdotnet/Paint.NET-on-Wine"
+source = "https://raw.githubusercontent.com/athei/wine/52c2fe40267db052008bbbc1fd706070d1c5ef7d/dlls/d2d1/effect.c"
+date = "2026-12-25"

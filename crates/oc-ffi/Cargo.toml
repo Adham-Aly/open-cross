@@ -1,0 +1,24 @@
+[package]
+name = "oc-ffi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "opencross_ffi"
+crate-type = ["staticlib", "cdylib", "lib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+oc-app.workspace = true
+oc-model.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+uniffi.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

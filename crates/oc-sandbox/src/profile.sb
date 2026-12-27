@@ -1,0 +1,134 @@
+(version 1)
+
+; One set of rules for all processes of a bottle: a Windows program can contain any native code.
+; Graphics, sound, controllers, fonts and input methods use too many system services to list, so services are
+; allowed unless named here. Files, programs to start and other people's services are refused unless named here.
+; macOS refuses a few of the named things by itself as well: file-write-setugid, job-creation, process-info*,
+; mach-task-name. They stay named, so that nothing depends on it.
+(allow default)
+
+; ---- Files
+
+; A rule about a narrow operation beats one about a wide operation, wherever it stands: "file-write*" beats "file*".
+; Only between rules about the same operation does the last one win. So files are opened and closed with these alone.
+(define (look . places) (apply allow file-read-metadata file-test-existence places))
+(define (read . places) (apply allow file-read* file-test-existence places))
+(define (use . places) (apply allow file* file-read* file-write* file-test-existence places))
+(define (freeze . places) (apply deny file-write* places))
+(define (hide . places) (apply deny file* file-read* file-write* file-test-existence places))
+
+(hide (subpath "/"))
+
+; macOS itself and the drivers, fonts and plug-ins added to it. No second way to the data volume, no installed programs.
+(read (subpath "/System") (subpath "/usr") (subpath "/bin") (subpath "/sbin")
+  (subpath "/private/etc") (subpath "/private/var/db/timezone")
+  (subpath "/Library/Audio") (subpath "/Library/ColorSync") (subpath "/Library/Components")
+  (subpath "/Library/CoreMediaIO") (subpath "/Library/Fonts") (subpath "/Library/GPUBundles")
+  (subpath "/Library/Graphics") (subpath "/Library/Input Methods") (subpath "/Library/Keyboard Layouts")
+  (subpath "/Library/Video"))
+(hide (subpath "/System/Volumes") (subpath "/usr/local"))
+(read (subpath "/System/Volumes/Preboot/Cryptexes"))
+(read (literal "/")) ; every program lists it when it starts
+; Existence is asked twice, for the path as written and for the real one. These links stand for folders in /private.
+(allow file-test-existence (subpath "/etc") (subpath "/tmp") (subpath "/var"))
+(look (literal "/etc") (literal "/tmp") (literal "/var")
+  (literal "/private/tmp") (literal "/Library") (literal "/dev"))
+(allow file-read* file-test-existence file-write-data
+  (literal "/dev/null") (literal "/dev/zero") (literal "/dev/random") (literal "/dev/urandom"))
+
+; The engine's shader caches. macOS keeps them in one folder for the user, so all bottles share them.
+(use (subpath (param "CACHE")) (subpath (param "METAL_CACHE")))
+(look (path-ancestors (param "CACHE")))
+
+; This bottle, and the folders it was given.
+(use (subpath (param "TREE")))
+(look (path-ancestors (param "TREE")) (path-ancestors (param "ENGINE")) (path-ancestors (param "REQUESTS")))
+;@FOLDERS@
+
+; The engine and our own small files: never changed.
+(freeze (subpath (param "ENGINE")) (literal (param "RULES")) (literal (param "HELPER")))
+(read (subpath (param "ENGINE")) (literal (param "RULES")) (literal (param "HELPER")))
+(allow file-issue-extension (subpath (param "ENGINE"))) ; the Dock asks for the icon
+
+; Addresses to open: plain files only, for the watcher outside to read.
+(allow file-write* (subpath (param "REQUESTS")))
+(look (subpath (param "REQUESTS")))
+(deny file-write-create
+  (require-all (subpath (param "REQUESTS")) (require-not (vnode-type REGULAR-FILE))))
+
+; Wine's own server: this bottle's only.
+(look (literal (param "SERVER_BASE")))
+(allow file-write-create (literal (param "SERVER_BASE")))
+(use (subpath (param "SERVER_DIR")))
+
+; Others open these too, and must not be led elsewhere by a link.
+(deny file-write-create
+  (require-all (vnode-type SYMLINK)
+    (require-any (subpath (param "SERVER_DIR")) (subpath (param "CACHE")) (subpath (param "METAL_CACHE")))))
+
+; These stay what they are. Otherwise a program could put a link in their place, and what we do there from outside, or
+; the next start, would follow it. The folders above them are out of reach anyway.
+(deny file-write-unlink
+  (literal (param "TREE")) (literal (param "REQUESTS")) (literal (param "SERVER_DIR"))
+  (literal (param "CACHE")) (literal (param "METAL_CACHE")))
+;@FIXED@
+(deny file-write-setugid)
+
+; ---- Programs
+
+; Only the engine and our helper, which inherits all of this. No other Mac program, and none started by macOS for us.
+(deny process-exec*)
+(allow process-exec* (subpath (param "ENGINE")) (literal (param "HELPER")))
+;@LOADER@
+(deny lsopen appleevent-send job-creation)
+(deny signal process-info* mach-priv* mach-task-name)
+(allow signal process-info* mach-task-name (target same-sandbox))
+
+; ---- Services
+
+; Apple's, except those that hand out or change what this profile hides.
+(deny mach-lookup mach-register)
+(allow mach-lookup (global-name-prefix "com.apple."))
+(deny mach-lookup
+  ; keychains, accounts, administrator prompts. SecurityServer stays: it hands out the roots of macOS for secure
+  ; connections, and is of no use for a keychain whose file cannot be read.
+  (global-name-prefix "com.apple.securityd") (global-name-prefix "com.apple.secd")
+  (global-name-prefix "com.apple.security.agent") (global-name-prefix "com.apple.authd")
+  (global-name-prefix "com.apple.accountsd")
+  ; names and contents of files: Spotlight, change events, recent documents, previews, cloud storage
+  (global-name-prefix "com.apple.metadata.") (global-name-prefix "com.apple.spotlight")
+  (global-name-prefix "com.apple.corespotlight") (global-name-prefix "com.apple.FSEvents")
+  (global-name-prefix "com.apple.coreservices.sharedfilelistd") (global-name-prefix "com.apple.quicklook")
+  (global-name-prefix "com.apple.FileProvider") (global-name-prefix "com.apple.FileCoordination")
+  (global-name-prefix "com.apple.bird") (global-name-prefix "com.apple.cloud")
+  ; what opens a file or address, programs that start by themselves, shortcuts
+  (global-name-prefix "com.apple.lsd.modifydb") (global-name-prefix "com.apple.xpc.smd")
+  (global-name-prefix "com.apple.backgroundtaskmanagement") (global-name-prefix "com.apple.shortcuts")
+  ; disks
+  (global-name-prefix "com.apple.DiskArbitration") (global-name-prefix "com.apple.diskmanagementd"))
+
+; Wine's server and its fast locks, this bottle's only. Pictures shared between processes have random names.
+(allow mach-lookup mach-register
+  (global-name (param "SERVER_NAME")) (global-name (param "MSYNC_NAME"))
+  (global-name-prefix "DXMT_shared_") (global-name-prefix "MULLION_shared_"))
+
+; Shared memory by name belongs to other programs, except what macOS itself offers for reading.
+(deny ipc-posix-shm* ipc-posix-sem ipc-sysv*)
+(allow ipc-posix-shm-read* (ipc-posix-name-prefix "apple.") (ipc-posix-name-prefix "com.apple."))
+
+; Unix sockets reach other programs, for example Docker or an SSH agent. The first one here finds names on the network.
+(look (literal "/private/var/run/mDNSResponder"))
+(read (literal "/private/var/run/resolv.conf"))
+(deny network-outbound (remote unix-socket))
+(allow network-outbound (literal "/private/var/run/mDNSResponder")
+  (subpath (param "TREE")) (subpath (param "SERVER_DIR")))
+
+; ---- Settings of macOS and of other programs
+
+(deny user-preference*)
+; The last one holds only how windows are arranged. The engine asks it for Stage Manager: without an answer a window that
+; is minimised loses its title bar for good.
+(allow user-preference-read
+  (preference-domain "kCFPreferencesAnyApplication" "app.mach9.loader" "com.apple.HIToolbox"
+    "com.apple.WindowManager"))
+(deny authorization-right-obtain file-mount file-unmount nvram* system-privilege)

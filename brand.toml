@@ -1,0 +1,10 @@
+name = "OpenCross"
+bundle_id = "local.opencross.app"
+launcher_id_prefix = "local.opencross.launcher"   # plus "." and the program ID
+support_folder = "OpenCross"
+files_folder = "OpenCross"
+launchers_folder = "OpenCross Apps"
+version = "0.1.0"
+minimum_macos = "26.6"   # the oldest macOS the app runs on
+repository = "Adham-Aly/open-cross"   # on GitHub: where a copy of the app looks for newer versions
+update_key = "CnTfJoq+kX4NN/R95ZbU6BTCb8BI9vx+/daTWPXowgg="   # public half of the key that signs them; tools/release/key.swift

@@ -1,0 +1,218 @@
+/* Icon, version information and manifest of every test program and of the runner.
+ *
+ * The Makefile compiles this file once per program with -D<name with underscores>, for example -Dfx_hello, and for the
+ * installers also -DFX_FAMILY=<number from fx-setup.h>. The family text below is what the real installer makers put
+ * into their files. Icons and the programs to install are found through the include folders. */
+#include <windows.h>
+#include "fx-setup.h"
+
+#define IDENTITY "OpenCross.Fixture"
+#define MAKER_TEXT "Test program"
+#define COMPANY "Fixture Software"
+#define PRODUCT TITLE
+#define COPYRIGHT "OpenCross contributors, MIT licence"
+#define COMMENT ""
+#define LEVEL "asInvoker"
+
+#if defined(oc_runner)
+#define TITLE "OpenCross Runner"
+#define FILE_NAME "oc-runner.exe"
+#undef COMPANY
+#define COMPANY "OpenCross"
+#undef COPYRIGHT
+#define COPYRIGHT ""
+#undef IDENTITY
+#define IDENTITY "OpenCross.Runner"
+#undef MAKER_TEXT
+#define MAKER_TEXT "OpenCross Runner"
+#elif defined(fx_hello)
+#define TITLE "Fx Hello"
+#define FILE_NAME "fx-hello.exe"
+#define ICON_FILE "fx-hello.ico"
+#elif defined(fx_d3d9)
+#define TITLE "Fx Direct3D 9"
+#define FILE_NAME "fx-d3d9.exe"
+#define ICON_FILE "fx-d3d9.ico"
+#elif defined(fx_d3d11)
+#define TITLE "Fx Direct3D 11"
+#define FILE_NAME "fx-d3d11.exe"
+#define ICON_FILE "fx-d3d11.ico"
+#elif defined(fx_crash)
+#define TITLE "Fx Crash"
+#define FILE_NAME "fx-crash.exe"
+#define ICON_FILE "fx-crash.ico"
+#elif defined(fx_nowindow)
+#define TITLE "Fx No Window"
+#define FILE_NAME "fx-nowindow.exe"
+#define ICON_FILE "fx-nowindow.ico"
+#elif defined(fx_last_word)
+#define TITLE "Fx Last Word"
+#define FILE_NAME "fx-last-word.exe"
+#define ICON_FILE "fx-last-word.ico"
+#elif defined(fx_missing_dll)
+#define TITLE "Fx Missing DLL"
+#define FILE_NAME "fx-missing-dll.exe"
+#define ICON_FILE "fx-missing-dll.ico"
+#elif defined(fx_d3d12)
+#define TITLE "Fx Direct3D 12"
+#define FILE_NAME "fx-d3d12.exe"
+#define ICON_FILE "fx-d3d12.ico"
+#elif defined(fx_slow_d3d12)
+#define TITLE "Fx Slow Direct3D 12"
+#define FILE_NAME "fx-slow-d3d12.exe"
+#define ICON_FILE "fx-slow-d3d12.ico"
+#elif defined(fx_delay_dll)
+#define TITLE "Fx Delay DLL"
+#define FILE_NAME "fx-delay-dll.exe"
+#define ICON_FILE "fx-delay-dll.ico"
+#elif defined(fx_crash_on)
+#define TITLE "Fx Crash On"
+#define FILE_NAME "fx-crash-on.exe"
+#define ICON_FILE "fx-crash-on.ico"
+#elif defined(fx_no_frames)
+#define TITLE "Fx No Frames"
+#define FILE_NAME "fx-no-frames.exe"
+#define ICON_FILE "fx-no-frames.ico"
+#elif defined(fx_slow_start)
+#define TITLE "Fx Slow Start"
+#define FILE_NAME "fx-slow-start.exe"
+#define ICON_FILE "fx-slow-start.ico"
+#elif defined(fx_debug_crt)
+#define TITLE "Fx Debug Runtime"
+#define FILE_NAME "fx-debug-crt.exe"
+#define ICON_FILE "fx-debug-crt.ico"
+#elif defined(fx_needs_mfc)
+#define TITLE "Fx Needs MFC"
+#define FILE_NAME "fx-needs-mfc.exe"
+#define ICON_FILE "fx-needs-mfc.ico"
+#elif defined(fx_absent)
+#define TITLE "A DLL of the test programs"
+#elif defined(fx_redist)
+/* What Microsoft writes into vc_redist, so that the program is taken for one. It never leaves this Mac. */
+#define TITLE "Microsoft Visual C++ 2015-2022 Redistributable (" FX_BITS ") - 14.38.33130"
+#define FILE_NAME "VC_redist." FX_BITS ".exe"
+#define ICON_FILE "fx-redist.ico"
+#undef COMPANY
+#define COMPANY "Microsoft Corporation"
+#elif defined(fx_hostile)
+#define TITLE "Fx Hostile"
+#define FILE_NAME "fx-hostile.exe"
+#define ICON_FILE "fx-hostile.ico"
+#elif defined(fx_setup)
+#undef PRODUCT
+#define PRODUCT "Fx Hello"
+#define FILE_NAME "fx-setup.exe"
+#define ICON_FILE "fx-setup.ico"
+#if FX_FAMILY == FAMILY_ADMIN
+#undef LEVEL
+#define LEVEL "requireAdministrator"
+#elif FX_FAMILY == FAMILY_NSIS
+#undef IDENTITY
+#define IDENTITY "Nullsoft.NSIS.exehead"
+#undef MAKER_TEXT
+#define MAKER_TEXT "Nullsoft Install System v3.11"
+#elif FX_FAMILY == FAMILY_INNO
+#undef IDENTITY
+#define IDENTITY "JR.Inno.Setup"
+#undef MAKER_TEXT
+#define MAKER_TEXT "Inno Setup"
+#undef COMMENT
+#define COMMENT "This installation was built with Inno Setup."
+#elif FX_FAMILY == FAMILY_INSTALLSHIELD
+#undef IDENTITY
+#define IDENTITY "InstallShield.Setup"
+#undef MAKER_TEXT
+#define MAKER_TEXT "InstallShield.Setup"
+#undef FILE_NAME
+#define FILE_NAME "InstallShield Setup.exe"
+#define TITLE "Setup Launcher Unicode"
+#endif
+#ifndef TITLE
+#define TITLE "Fx Hello Setup"
+#endif
+#endif
+
+#ifdef ICON_FILE
+1 ICON ICON_FILE
+#endif
+
+1 VERSIONINFO
+FILEVERSION 1,2,3,0
+PRODUCTVERSION 1,2,3,0
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "Comments", COMMENT
+            VALUE "CompanyName", COMPANY
+            VALUE "FileDescription", TITLE
+            VALUE "FileVersion", "1.2.3.0"
+            VALUE "InternalName", TITLE
+            VALUE "LegalCopyright", COPYRIGHT
+            VALUE "OriginalFilename", FILE_NAME
+            VALUE "ProductName", PRODUCT
+            VALUE "ProductVersion", "1.2.3"
+#if defined(fx_setup) && FX_FAMILY == FAMILY_INSTALLSHIELD
+            VALUE "ISInternalDescription", "Setup Launcher Unicode"
+            VALUE "ISInternalVersion", "28.0.718"
+#endif
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
+
+1 24
+BEGIN
+    "<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?>\r\n",
+    "<assembly xmlns=""urn:schemas-microsoft-com:asm.v1"" manifestVersion=""1.0"">\r\n",
+    "<assemblyIdentity version=""1.2.3.0"" processorArchitecture=""*"" name=""", IDENTITY, """ type=""win32""/>\r\n",
+    "<description>", MAKER_TEXT, "</description>\r\n",
+    "<dependency><dependentAssembly><assemblyIdentity type=""win32"" name=""Microsoft.Windows.Common-Controls"" ",
+    "version=""6.0.0.0"" processorArchitecture=""*"" publicKeyToken=""6595b64144ccf1df"" language=""*""/>",
+    "</dependentAssembly></dependency>\r\n",
+    "<trustInfo xmlns=""urn:schemas-microsoft-com:asm.v3""><security><requestedPrivileges>",
+    "<requestedExecutionLevel level=""", LEVEL, """ uiAccess=""false""/>",
+    "</requestedPrivileges></security></trustInfo>\r\n",
+    "<compatibility xmlns=""urn:schemas-microsoft-com:compatibility.v1""><application>",
+    "<supportedOS Id=""{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}""/></application></compatibility>\r\n",
+    "<application xmlns=""urn:schemas-microsoft-com:asm.v3""><windowsSettings>",
+    "<dpiAware xmlns=""http://schemas.microsoft.com/SMI/2005/WindowsSettings"">true</dpiAware>",
+    "<longPathAware xmlns=""http://schemas.microsoft.com/SMI/2016/WindowsSettings"">true</longPathAware>",
+    "</windowsSettings></application>\r\n",
+    "</assembly>\r\n"
+END
+
+#ifdef fx_redist
+PAYLOAD RCDATA "mfc140u.dll"
+#endif
+
+#ifdef fx_setup
+PAYLOAD RCDATA "x86/fx-hello.exe"
+
+#if FX_FAMILY == FAMILY_INNO
+/* Where Inno Setup keeps the offsets of its data: its 12-byte mark, then numbers. */
+11111 RCDATA
+BEGIN
+    "rDlPtS\xCD\xE6\xD7\x7B\x0B\x2A", 1L, 0L, 0L, 0L, 0L, 0L
+END
+#endif
+
+DIALOG_SETUP DIALOGEX 0, 0, 260, 124
+STYLE DS_MODALFRAME | DS_CENTER | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+EXSTYLE WS_EX_APPWINDOW
+FONT 9, "MS Shell Dlg 2"
+BEGIN
+    ICON 1, -1, 12, 12, 21, 20
+    LTEXT "", ID_TEXT, 44, 12, 204, 60
+    CONTROL "&Open it now", ID_LAUNCH, "Button", BS_AUTOCHECKBOX | WS_TABSTOP | NOT WS_VISIBLE, 44, 78, 204, 10
+    DEFPUSHBUTTON "&Install", IDOK, 144, 101, 50, 14
+    PUSHBUTTON "Cancel", IDCANCEL, 200, 101, 50, 14
+END
+#endif

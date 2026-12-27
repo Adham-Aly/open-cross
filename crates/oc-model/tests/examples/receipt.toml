@@ -1,0 +1,11 @@
+schema = 1
+program = "5d1c7a52-0d0a-4a53-8d6f-2f7f3f0b6b1e"
+installed = 1798163470
+source_name = "npp.Installer.x64.exe"
+source_sha256 = "64 hexadecimal characters"
+family = "nsis"
+silent = true
+exit_code = 0
+tree = 2
+engine = "mach9-0.9.0-rc.1"
+uninstall_command = '"C:\Program Files\Notepad++\uninstall.exe"'

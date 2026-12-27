@@ -1,0 +1,9 @@
+# Stand-alone manifest for Mach9's `compatdb/core`, tag v0.9.0-rc.1 (af67046460ca543a8f7299a83a041ae843e76cf3).
+# https://github.com/athei/mach9. The sources are unchanged; LICENSE is the repository's.
+[package]
+name = "compatdb-core"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "Zlib"
+description = "The rule table compatdb.so applies, and the WINE_COMPATDB wire format"

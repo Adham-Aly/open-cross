@@ -1,0 +1,283 @@
+# Windows components that their makers, nearly always Microsoft, offer for download. Read by `runtimes.rs`.
+#
+# `dlls`: names without `.dll`; a `*` at the end stands for anything. An import or a log line that names one asks for the component.
+# `dlls_in_log`: the engine has these itself, so only a log line that calls one missing counts.
+# `arch`: the programs it helps.
+# `dotnet`: the version of the .NET Desktop Runtime it brings.
+# Each address was checked on 2026-12-24: size, SHA-256, and a signature by Microsoft Corporation.
+# Microsoft no longer serves mfc71, nor the later Visual Basic runtime.
+
+[[runtime]]
+id = "vc2022"
+name = "Visual C++ 2022"
+arch = ["x86", "x64", "arm64"]
+dlls = ["mfc140*", "mfcm140*", "vcomp140", "concrt140", "vcamp140", "vcruntime140_threads"]
+dlls_in_log = ["vcruntime140*", "msvcp140*"]
+
+[[runtime.step]]
+url = "https://download.visualstudio.microsoft.com/download/pr/6ad63323-a427-4c58-8464-9f1f19f62359/F0BAB33A302B3CDB2E11113760D016F54FD3D2632C65BA7834FAC4F0ABD7F1A3/VC_redist.x86.exe"
+file_name = "VC_redist.x86.exe"
+sha256 = "f0bab33a302b3cdb2e11113760d016f54fd3d2632c65ba7834fac4f0abd7f1a3"
+size = 6_941_536
+commands = [["{file}", "/quiet", "/norestart"]]
+
+[[runtime.step]]
+url = "https://download.visualstudio.microsoft.com/download/pr/ebdab8e5-1d7b-4d9f-a11b-cbb1720c3b12/843068991DAAA1F73AD9F6239BCE4D0F6A07A51F18C37EA2A867E9BECA71295C/VC_redist.x64.exe"
+file_name = "VC_redist.x64.exe"
+sha256 = "843068991daaa1f73ad9f6239bce4d0f6a07a51f18c37ea2a867e9beca71295c"
+size = 18_731_856
+commands = [["{file}", "/quiet", "/norestart"]]
+
+[[runtime]]
+id = "vc2013"
+name = "Visual C++ 2013"
+arch = ["x86", "x64"]
+dlls = ["mfc120*", "mfcm120*", "vcomp120", "vcamp120", "vccorlib120"]
+
+[[runtime.step]]
+url = "https://download.microsoft.com/download/0/5/6/056dcda9-d667-4e27-8001-8a0c6971d6b1/vcredist_x86.exe"
+file_name = "vcredist_x86.exe"
+sha256 = "89f4e593ea5541d1c53f983923124f9fd061a1c0c967339109e375c661573c17"
+size = 6_510_544
+commands = [["{file}", "/quiet", "/norestart"]]
+
+[[runtime.step]]
+url = "https://download.microsoft.com/download/0/5/6/056dcda9-d667-4e27-8001-8a0c6971d6b1/vcredist_x64.exe"
+file_name = "vcredist_x64.exe"
+sha256 = "20e2645b7cd5873b1fa3462b99a665ac8d6e14aae83ded9d875fea35ffdd7d7e"
+size = 7_201_032
+commands = [["{file}", "/quiet", "/norestart"]]
+
+[[runtime]]
+id = "vc2012"
+name = "Visual C++ 2012"
+arch = ["x86", "x64"]
+dlls = ["mfc110*", "mfcm110*", "vcomp110", "vcamp110", "vccorlib110"]
+
+[[runtime.step]]
+url = "https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x86.exe"
+file_name = "vcredist_x86.exe"
+sha256 = "b924ad8062eaf4e70437c8be50fa612162795ff0839479546ce907ffa8d6e386"
+size = 6_554_576
+commands = [["{file}", "/quiet", "/norestart"]]
+
+[[runtime.step]]
+url = "https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x64.exe"
+file_name = "vcredist_x64.exe"
+sha256 = "681be3e5ba9fd3da02c09d7e565adfa078640ed66a0d58583efad2c1e3cc4064"
+size = 7_186_992
+commands = [["{file}", "/quiet", "/norestart"]]
+
+[[runtime]]
+id = "vc2010"
+name = "Visual C++ 2010"
+arch = ["x86", "x64"]
+dlls = ["mfc100*", "mfcm100*", "vcomp100"]
+
+[[runtime.step]]
+url = "https://download.microsoft.com/download/5/B/C/5BC5DBB3-652D-4DCE-B14A-475AB85EEF6E/vcredist_x86.exe"
+file_name = "vcredist_x86.exe"
+sha256 = "31d32fa39d52cac9a765a43660431f7a127eee784b54b2f5e2af3e2b763a1af8"
+size = 5_076_456
+commands = [["{file}", "/q", "/norestart"]]
+
+[[runtime.step]]
+url = "https://download.microsoft.com/download/A/8/0/A80747C3-41BD-45DF-B505-E9710D2744E0/vcredist_x64.exe"
+file_name = "vcredist_x64.exe"
+sha256 = "2fddbc3aaaab784c16bc673c3bae5f80929d5b372810dbc28649283566d33255"
+size = 5_677_032
+commands = [["{file}", "/q", "/norestart"]]
+
+[[runtime]]
+id = "vc2008"
+name = "Visual C++ 2008"
+arch = ["x86", "x64"]
+dlls = ["mfc90*", "mfcm90*", "vcomp90"]
+
+[[runtime.step]]
+url = "https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x86.exe"
+file_name = "vcredist_x86.exe"
+sha256 = "8742bcbf24ef328a72d2a27b693cc7071e38d3bb4b9b44dec42aa3d2c8d61d92"
+size = 4_483_040
+commands = [["{file}", "/q"]]
+
+[[runtime.step]]
+url = "https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x64.exe"
+file_name = "vcredist_x64.exe"
+sha256 = "c5e273a4a16ab4d5471e91c7477719a2f45ddadb76c7f98a38fa5074a6838654"
+size = 5_211_080
+commands = [["{file}", "/q"]]
+
+[[runtime]]
+id = "vc2005"
+name = "Visual C++ 2005"
+arch = ["x86", "x64"]
+dlls = ["mfc80*", "mfcm80*"]
+dlls_in_log = ["msvcr80", "msvcp80"]
+
+[[runtime.step]]
+url = "https://download.microsoft.com/download/8/b/4/8b42259f-5d70-43f4-ac2e-4b208fd8d66a/vcredist_x86.EXE"
+file_name = "vcredist_x86.EXE"
+sha256 = "8648c5fc29c44b9112fe52f9a33f80e7fc42d10f3b5b42b2121542a13e44adfd"
+size = 2_710_520
+commands = [["{file}", "/q"]]
+
+[[runtime.step]]
+url = "https://download.microsoft.com/download/8/b/4/8b42259f-5d70-43f4-ac2e-4b208fd8d66a/vcredist_x64.EXE"
+file_name = "vcredist_x64.EXE"
+sha256 = "4487570bd86e2e1aac29db2a1d0a91eb63361fcaac570808eb327cd4e0e2240d"
+size = 3_179_000
+commands = [["{file}", "/q"]]
+
+# The next two packages would also put old copies of Windows' own files over the engine's. So they are only unpacked, and
+# the files that are missing are copied. Microsoft no longer serves the English MFC package: the German one holds the
+# same files.
+[[runtime]]
+id = "mfc42"
+name = "Visual C++ 6 (MFC)"
+arch = ["x86"]
+dlls = ["mfc42", "mfc42u"]
+
+[[runtime.step]]
+url = "https://download.microsoft.com/download/vc60pro/Update/2/W9XNT4/EN-US/VC6RedistSetup_deu.exe"
+file_name = "VC6RedistSetup_deu.exe"
+sha256 = "c2eb91d9c4448d50e46a32fecbcc3b418706d002beab9b5f4981de552098cee7"
+size = 1_837_888
+commands = [
+  ['{file}', '/Q', '/C', '/T:C:\opencross\mfc42'],
+  ['C:\opencross\mfc42\vcredist.exe', '/Q', '/C', '/T:C:\opencross\mfc42\files'],
+  ['C:\windows\system32\cmd.exe', '/c', 'copy', '/y', 'C:\opencross\mfc42\files\mfc42*.dll', 'C:\windows\syswow64'],
+]
+
+[[runtime]]
+id = "vb6"
+name = "Visual Basic 6"
+arch = ["x86"]
+dlls = ["msvbvm60"]
+
+[[runtime.step]]
+url = "https://download.microsoft.com/download/VB60Pro/Redist/sp4/win98/en-us/vbrun60sp4.exe"
+file_name = "vbrun60sp4.exe"
+sha256 = "64e01a61d0cb2400d8c9cc00b00adfdfbfcf5af50ab7cd31d0ba9d700661a377"
+size = 1_045_192
+commands = [
+  ['{file}', '/Q', '/C', '/T:C:\opencross\vb6'],
+  ['C:\windows\system32\cmd.exe', '/c', 'copy', '/y', 'C:\opencross\vb6\msvbvm60.dll', 'C:\windows\syswow64'],
+  ['C:\windows\syswow64\regsvr32.exe', '/s', 'msvbvm60.dll'],
+]
+
+[[runtime]]
+id = "directx"
+name = "DirectX (June 2010)"
+arch = ["x86", "x64"]
+dlls = ["d3dx9_*", "d3dx10_*", "d3dx11_*", "d3dcompiler_43", "xactengine*", "x3daudio*", "xaudio2_0", "xaudio2_1", "xaudio2_2", "xaudio2_3", "xaudio2_4", "xaudio2_5", "xaudio2_6", "xaudio2_7"]
+
+[[runtime.step]]
+url = "https://download.microsoft.com/download/8/4/A/84A35BF1-DAFE-4AE8-82AF-AD2AE20B6B14/directx_Jun2010_redist.exe"
+file_name = "directx_Jun2010_redist.exe"
+sha256 = "053f76dcbb28802e23341b6a787e3b0791c0fa5c8d4d011b1044172dbf89c73b"
+size = 100_275_120
+commands = [
+  ['{file}', '/Q', '/T:C:\opencross\dx'],
+  ['C:\opencross\dx\DXSETUP.exe', '/silent'],
+]
+
+# .NET is asked for by the program's settings file, not by a DLL: see `dotnet.rs`. Each program needs the one for its own
+# architecture. Each SHA-512 was the one in Microsoft's list of releases.
+
+# The free successor of Creative's OpenAL, for the sound of games that do not bring it. Its archive also holds tools, which
+# stay in it. Address, size and SHA-256 checked on 2026-12-26; its files are not signed.
+[[runtime]]
+id = "openal"
+name = "OpenAL Soft"
+source = "openal-soft.org"
+arch = ["x86", "x64"]
+dlls = ["openal32"]
+
+[[runtime.step]]
+url = "https://openal-soft.org/openal-binaries/openal-soft-1.25.2-bin.zip"
+file_name = "openal-soft-1.25.2-bin.zip"
+sha256 = "67a0c4b800bd860c93c04f38caf8cbe4875f9c84700ac430efc451f70e265434"
+size = 18_574_944
+files = [
+  ["openal-soft-1.25.2-bin/bin/Win64/soft_oal.dll", "windows/system32/OpenAL32.dll"],
+  ["openal-soft-1.25.2-bin/bin/Win32/soft_oal.dll", "windows/syswow64/OpenAL32.dll"],
+]
+
+[[runtime]]
+id = "dotnet6-x64"
+name = ".NET 6"
+arch = ["x64"]
+dotnet = "6.0.36"
+
+[[runtime.step]]
+url = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/6.0.36/windowsdesktop-runtime-6.0.36-win-x64.exe"
+file_name = "windowsdesktop-runtime-6.0.36-win-x64.exe"
+sha256 = "0d20debb26fc8b2bc84f25fbd9d4596a6364af8517ebf012e8b871127b798941"
+size = 57_380_656
+commands = [["{file}", "/install", "/quiet", "/norestart"]]
+
+[[runtime]]
+id = "dotnet6-x86"
+name = ".NET 6"
+arch = ["x86"]
+dotnet = "6.0.36"
+
+[[runtime.step]]
+url = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/6.0.36/windowsdesktop-runtime-6.0.36-win-x86.exe"
+file_name = "windowsdesktop-runtime-6.0.36-win-x86.exe"
+sha256 = "4e77bd970df0a06528ee88d33e4a8c9fb85beedbdd7219b017083acf0c3aa39e"
+size = 52_173_224
+commands = [["{file}", "/install", "/quiet", "/norestart"]]
+
+[[runtime]]
+id = "dotnet8-x64"
+name = ".NET 8"
+arch = ["x64"]
+dotnet = "8.0.34"
+
+[[runtime.step]]
+url = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/8.0.34/windowsdesktop-runtime-8.0.34-win-x64.exe"
+file_name = "windowsdesktop-runtime-8.0.34-win-x64.exe"
+sha256 = "37aa8a02acc1973ddd7e3de993a02007ccef26b48fa35b09d087fa8ab4602795"
+size = 58_431_296
+commands = [["{file}", "/install", "/quiet", "/norestart"]]
+
+[[runtime]]
+id = "dotnet8-x86"
+name = ".NET 8"
+arch = ["x86"]
+dotnet = "8.0.34"
+
+[[runtime.step]]
+url = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/8.0.34/windowsdesktop-runtime-8.0.34-win-x86.exe"
+file_name = "windowsdesktop-runtime-8.0.34-win-x86.exe"
+sha256 = "5c3b9172c69593b28b42df5e9def6d4e1e35085f7bc9b38fb3ac085ed790bcae"
+size = 53_693_344
+commands = [["{file}", "/install", "/quiet", "/norestart"]]
+
+[[runtime]]
+id = "dotnet10-x64"
+name = ".NET 10"
+arch = ["x64"]
+dotnet = "10.0.16"
+
+[[runtime.step]]
+url = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.16/windowsdesktop-runtime-10.0.16-win-x64.exe"
+file_name = "windowsdesktop-runtime-10.0.16-win-x64.exe"
+sha256 = "cb64d47d25e65b95d9a33acacabc8742bf432db2cc687e0642765566fc3a3fd3"
+size = 60_025_416
+commands = [["{file}", "/install", "/quiet", "/norestart"]]
+
+[[runtime]]
+id = "dotnet10-x86"
+name = ".NET 10"
+arch = ["x86"]
+dotnet = "10.0.16"
+
+[[runtime.step]]
+url = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.16/windowsdesktop-runtime-10.0.16-win-x86.exe"
+file_name = "windowsdesktop-runtime-10.0.16-win-x86.exe"
+sha256 = "4c2f5f103cabe571433fd5dea6e8bea2bb7a9128580d4f379cd1cbe5c4e7c1a6"
+size = 55_595_352
+commands = [["{file}", "/install", "/quiet", "/norestart"]]

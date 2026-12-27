@@ -1,0 +1,12 @@
+# Local only
+.DS_Store
+.engine/
+.build/
+.run/
+.tools/
+.cache/
+target/
+dist/
+test-programs/*
+!test-programs/LIST.md
+__pycache__/

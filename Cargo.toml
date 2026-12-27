@@ -1,0 +1,118 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "bins/*", "third_party/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+# Ours
+oc-model = { path = "crates/oc-model" }
+oc-inspect = { path = "crates/oc-inspect" }
+oc-shell = { path = "crates/oc-shell" }
+oc-archive = { path = "crates/oc-archive" }
+oc-fetch = { path = "crates/oc-fetch" }
+oc-proc = { path = "crates/oc-proc" }
+oc-sandbox = { path = "crates/oc-sandbox" }
+oc-engine = { path = "crates/oc-engine" }
+oc-bottles = { path = "crates/oc-bottles" }
+oc-install = { path = "crates/oc-install" }
+oc-launchers = { path = "crates/oc-launchers" }
+oc-help = { path = "crates/oc-help" }
+oc-recover = { path = "crates/oc-recover" }
+oc-steam = { path = "crates/oc-steam" }
+oc-app = { path = "crates/oc-app" }
+oc-ffi = { path = "crates/oc-ffi" }
+oc-testkit = { path = "crates/oc-testkit" }
+compatdb-core = { path = "third_party/compatdb-core" }
+rar-reader = { path = "third_party/rar-reader" }
+
+# Data
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+toml = "1.2.3"
+uuid = { version = "1.30.0", features = ["v4", "serde"] }
+url = "2.5.9"
+time = { version = "0.3.55", features = ["formatting", "local-offset", "macros", "parsing"] }
+
+# Errors, logging, command lines
+thiserror = "2.0.24"
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", default-features = false, features = ["fmt", "std"] }
+clap = { version = "4.6.10", features = ["derive"] }
+
+# Swift interface
+uniffi = "0.33.0"
+
+# Network and hashes
+ureq = { version = "3.6.0", default-features = false, features = ["rustls"] }
+sha2 = "0.11.3"
+ring = "0.17.14"
+
+# File formats. These only read archives: files are written by our own code.
+zip = { version = "9.10.1", default-features = false, features = ["aes-crypto", "bzip2", "deflate-flate2-zlib-rs", "deflate64", "lzma", "ppmd", "xz", "zstd"] }
+sevenz-rust2 = { version = "0.30.0", default-features = false, features = ["aes256", "bzip2", "deflate", "ppmd", "zstd"] }
+aes = "0.9.4"
+hmac = "0.13.0"
+sha1 = "0.11.0"
+zeroize = "1.9.2"
+image = { version = "0.25.10", default-features = false, features = ["bmp", "ico", "png"] }
+icns = "0.5.0"
+plist = "1.11.0"
+icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
+
+# System
+rustix = { version = "1.1.7", features = ["event", "fs", "param", "pipe", "process", "stdio", "time"] }
+libc = "0.2.192"
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+  "std", "NSArray", "NSBundle", "NSData", "NSDictionary", "NSEnumerator", "NSError", "NSObject", "NSString", "NSURL", "NSValue",
+] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "libc", "NSRunningApplication", "NSWorkspace"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = [
+  "std", "CFArray", "CFBase", "CFBundle", "CFCGTypes", "CFData", "CFDate", "CFDictionary", "CFError", "CFLocale", "CFNumber",
+  "CFPreferences", "CFRunLoop", "CFString", "CFURL", "CFUserNotification",
+] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGGeometry", "CGWindow"] }
+
+# Tests
+tempfile = "3.27.0"
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+assert_cmd = "2.2.2"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+unused_lifetimes = "warn"
+unused_qualifications = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+undocumented_unsafe_blocks = "warn"
+unimplemented = "warn"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# Unpacking and the keys of passwords take minutes in the tests without this.
+[profile.dev.package.rar-reader]
+opt-level = 3
+[profile.dev.package.sha1]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.aes]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

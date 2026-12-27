@@ -1,0 +1,16 @@
+# A changed copy of https://github.com/centrevilletech/rar-reader 0.1.0: see NOTICE.
+[package]
+name = "rar-reader"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "BSD-2-Clause AND ISC"
+repository = "https://github.com/centrevilletech/rar-reader"
+description = "Reads RAR archives in safe Rust"
+
+[dependencies]
+aes = { workspace = true, features = ["zeroize"] }
+hmac.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+zeroize.workspace = true

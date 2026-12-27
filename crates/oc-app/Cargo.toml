@@ -1,0 +1,37 @@
+[package]
+name = "oc-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+oc-model.workspace = true
+oc-archive.workspace = true
+oc-bottles.workspace = true
+oc-engine.workspace = true
+oc-fetch.workspace = true
+oc-help.workspace = true
+oc-inspect.workspace = true
+oc-install.workspace = true
+oc-launchers.workspace = true
+oc-proc.workspace = true
+oc-recover.workspace = true
+oc-sandbox.workspace = true
+oc-shell.workspace = true
+oc-steam.workspace = true
+objc2-core-foundation.workspace = true
+plist.workspace = true
+rustix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+oc-testkit.workspace = true
+tempfile.workspace = true

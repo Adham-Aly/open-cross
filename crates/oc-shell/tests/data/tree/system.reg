@@ -1,0 +1,121 @@
+WINE REGISTRY Version 2
+;; All keys relative to REGISTRY\\Machine
+
+#arch=win64
+
+[Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{AA28AA7D-CA50-44EB-AF34-7F99E4662CF1}] 1798165732
+#time=1dd9417ae5d4a38
+"AuthorizedCDFPrefix"=""
+"Comments"=""
+"Contact"=""
+"DisplayName"="Wine Gecko (64-bit)"
+"DisplayVersion"="2.47.4"
+"EstimatedSize"=dword:00000000
+"HelpLink"=""
+"HelpTelephone"=""
+"InstallDate"="20261224"
+"InstallLocation"=""
+"Language"=dword:00000000
+"ModifyPath"=str(2):"MsiExec.exe /I{AA28AA7D-CA50-44EB-AF34-7F99E4662CF1}"
+"Publisher"="The Wine Project"
+"ReadMe"=""
+"Size"=""
+"UninstallString"=str(2):"MsiExec.exe /I{AA28AA7D-CA50-44EB-AF34-7F99E4662CF1}"
+"URLInfoAbout"=""
+"URLUpdateInfo"=""
+"Version"=dword:022f0004
+"VersionMajor"=dword:00000002
+"VersionMinor"=dword:0000002f
+"WindowsInstaller"=dword:00000001
+
+[Software\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Fx Hello] 1798165743
+#time=1dd9417b50f2630
+"DisplayIcon"="C:\\Program Files (x86)\\Fx Hello\\fx-hello.exe,0"
+"DisplayName"="Fx Hello"
+"DisplayVersion"="1.2.3"
+"EstimatedSize"=dword:00000080
+"InstallLocation"="C:\\Program Files (x86)\\Fx Hello"
+"NoModify"=dword:00000001
+"Publisher"="Fixture Software"
+"QuietUninstallString"="\"C:\\Program Files (x86)\\Fx Hello\\uninstall.exe\" /S"
+"UninstallString"="\"C:\\Program Files (x86)\\Fx Hello\\uninstall.exe\""
+
+[Software\\Classes\\.chm] 1798165334
+#time=1dd9416c10dc424
+@="chm.file"
+
+[Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Every \[Kind\] \x65e5\x672c] 1798166422
+#time=1dd941949f0f502
+@="the default"
+"BadDword"=hex(4):00,01,02
+"Binary"=hex:00,01,02,03,04,05,06,07,08,09,0a,0b,0c,0d,0e,0f,10,11,12,13,14,15,\
+  16,17,18,19,1a,1b,1c,1d,1e,1f,20,21,22,23,24,25,26,27,28,29,2a,2b,2c,2d,2e,\
+  2f,30,31,32,33,34,35,36,37,38,39,3a,3b,3c,3d,3e,3f,40,41,42,43,44,45,46,47,\
+  48,49,4a,4b,4c,4d,4e,4f,50,51,52,53,54,55,56,57,58,59,5a,5b,5c,5d,5e,5f,60,\
+  61,62,63,64,65,66,67,68,69,6a,6b,6c,6d,6e,6f,70,71,72,73,74,75,76,77,78,79,\
+  7a,7b,7c,7d,7e,7f,80,81,82,83,84,85,86,87,88,89,8a,8b,8c,8d,8e,8f,90,91,92,\
+  93,94,95,96,97,98,99,9a,9b,9c,9d,9e,9f,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,aa,ab,\
+  ac,ad,ae,af,b0,b1,b2,b3,b4,b5,b6,b7,b8,b9,ba,bb,bc,bd,be,bf,c0,c1,c2,c3,c4,\
+  c5,c6,c7
+"DisplayIcon"="C:\\Program Files\\Every Kind\\every.exe,-101"
+"DisplayName"="Caf\xe9 \"Quoted\" \\ back\ttab\nline \1\e7 \x65e5\x672c\x8a9eab \xd83c\xdfae"
+"DisplayVersion"="1.0 \x00e90f"
+"Dword"=dword:fffffffe
+"Empty"=hex:
+"InstallLocation"=str(2):"%ProgramFiles%\\Every Kind"
+"Multi"=str(7):"one\0two \x65e5"
+"name \"with\" \\ = quotes"=""
+"None"=hex(0):00,01,02
+"OddText"="no end"
+"Publisher"="\x00c9diteur 1"
+"Quad"=hex(b):88,77,66,55,44,33,22,11
+"UninstallString"=str(2):"\"%ProgramFiles%\\Every Kind\\un.exe\" /x %unknown% 100%"
+
+[Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Hidden] 1798166418
+#time=1dd94194760521a
+"DisplayName"="Hidden Part"
+"SystemComponent"=dword:00000001
+
+[Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Nameless] 1798166418
+#time=1dd94194760530a
+"UninstallString"="x.exe"
+
+[Software\\Microsoft\\Windows\\CurrentVersion\\URL\\Prefixes] 1798165332
+#time=1dd9416c003b160
+"ftp"="ftp://"
+"gopher"="gopher://"
+"home"="http://"
+"mosaic"="http://"
+"www"="http://"
+
+[Software\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Thirty Two] 1798166418
+#time=1dd9419476050d0
+"DisplayName"="Thirty Two"
+"InstallLocation"=str(2):"%ProgramFiles%\\Thirty Two"
+"UninstallString"="%ProgramFiles%\\plain text.exe"
+
+[Software\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{844FFFE4-801E-5614-B230-1A47C6191569}] 1798165333
+#time=1dd9416c1007e36
+"AuthorizedCDFPrefix"=""
+"Comments"=""
+"Contact"=""
+"DisplayName"="Wine Mono Windows Support"
+"DisplayVersion"="11.3.0"
+"EstimatedSize"=dword:00000000
+"HelpLink"=""
+"HelpTelephone"=""
+"InstallDate"="20261224"
+"InstallLocation"=""
+"Language"=dword:00000000
+"ModifyPath"=str(2):"MsiExec.exe /I{844FFFE4-801E-5614-B230-1A47C6191569}"
+"Publisher"="The Wine Project"
+"ReadMe"=""
+"Size"=""
+"UninstallString"=str(2):"MsiExec.exe /I{844FFFE4-801E-5614-B230-1A47C6191569}"
+"URLInfoAbout"=""
+"URLUpdateInfo"=""
+"Version"=dword:0b030000
+"VersionMajor"=dword:0000000b
+"VersionMinor"=dword:00000003
+"WindowsInstaller"=dword:00000001
+

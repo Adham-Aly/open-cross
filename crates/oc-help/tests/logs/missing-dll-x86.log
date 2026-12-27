@@ -1,0 +1,58 @@
+# Engine: mach9-0.9.0-rc.1
+# macOS: 27.2
+# Program: C:\Test\X87-x86.exe
+# Tree: 1
+# Rules: exe=*;dll_overrides=mshtml=default;env=FEX_X87REDUCEDPRECISION=
+# Arguments: -login anna hunter2
+msync: bootstrapped mach port on wine-1000011-8f51af3-msync.
+msync: up and running.
+compatdb: wineboot.exe [aarch64]
+compatdb:   WINE_COMPATDB_FILE = /Users/anna/bottle/rules.txt
+compatdb:   dxgi = dxmt (from /Users/anna/engine/lib/wine/dxgi/dxmt), built-in
+compatdb:   d3d9 = mtld3d (from /Users/anna/engine/lib/wine/d3d9/mtld3d), built-in
+compatdb:   d3d8 = mtld3d, built-in: no tree, neither implementation has a 64-bit d3d8.dll
+compatdb:   wined3d = unset (upstream: the OpenGL renderer, unless WINE_D3D_CONFIG or wined3d's registry settings name another)
+compatdb:   metal_hud = unset (upstream: the MTL_HUD_ variables of the environment the process was started with)
+compatdb:   nvext = unset (upstream: the DXMT_ENABLE_NVEXT and MULLION_ENABLE_NVEXT of the environment the process was started with, otherwise off)
+compatdb:   vulkan_capture = unset (upstream: no capture layer)
+compatdb:   metal_capture = unset (upstream: no Metal capture layer)
+compatdb:   dll_overrides = d3dx9_24,d3dx9_25,d3dx9_26,d3dx9_27,d3dx9_28,d3dx9_29,d3dx9_30,d3dx9_31,d3dx9_32,d3dx9_33,d3dx9_34,d3dx9_35,d3dx9_36,d3dx9_37,d3dx9_38,d3dx9_39,d3dx9_40,d3dx9_41,d3dx9_42,d3dx9_43,d3dx10_33,d3dx10_34,d3dx10_35,d3dx10_36,d3dx10_37,d3dx10_38,d3dx10_39,d3dx10_40,d3dx10_41,d3dx10_42,d3dx10_43,d3dx11_42,d3dx11_43,d3dcompiler_33,d3dcompiler_34,d3dcompiler_35,d3dcompiler_36,d3dcompiler_37,d3dcompiler_38,d3dcompiler_39,d3dcompiler_40,d3dcompiler_41,d3dcompiler_42,d3dcompiler_43,d3dcompiler_46,d3dcompiler_47=n,b (built-in); winemenubuilder.exe=d (WINE_COMPATDB_FILE line 1)
+compatdb:   dll_overrides mshtml=default, WINE_COMPATDB_FILE line 1: removes the override from built-in
+compatdb:   dpi_aware = true, built-in
+compatdb:   large_address_aware = unset (upstream: the executable's large-address-aware flag)
+compatdb:   gcmouse = true, built-in
+compatdb:   emulate_modeset = true, built-in
+compatdb:   force_nx = true, built-in; no effect in a 64-bit process
+compatdb:   opengl = egl, built-in
+compatdb:   linger_at_exit = off, WINE_COMPATDB_APP_PID unset
+compatdb:   arguments = unset (upstream: the command line the process was started with)
+compatdb:   debug_channels = unset (upstream: the WINEDEBUG the process was started with)
+compatdb:   env FEX_X87REDUCEDPRECISION=1, built-in: replaced by a later entry from WINE_COMPATDB_FILE line 1
+compatdb:   env FEX_X87REDUCEDPRECISION=, WINE_COMPATDB_FILE line 1: removes the value from built-in
+00c0:err:ntoskrnl:ZwLoadDriver failed to create driver L"\\Registry\\Machine\\System\\CurrentControlSet\\Services\\winebth": c00000e5
+compatdb: dep.exe [i386]
+compatdb:   WINE_COMPATDB_FILE = /Users/anna/bottle/rules.txt
+compatdb:   dxgi = dxmt (from /Users/anna/engine/lib/wine/dxgi/dxmt), built-in
+compatdb:   d3d9 = mtld3d (from /Users/anna/engine/lib/wine/d3d9/mtld3d), built-in
+compatdb:   d3d8 = mtld3d (from /Users/anna/engine/lib/wine/d3d8/mtld3d), built-in
+compatdb:   wined3d = unset (upstream: the OpenGL renderer, unless WINE_D3D_CONFIG or wined3d's registry settings name another)
+compatdb:   metal_hud = unset (upstream: the MTL_HUD_ variables of the environment the process was started with)
+compatdb:   nvext = unset (upstream: the DXMT_ENABLE_NVEXT and MULLION_ENABLE_NVEXT of the environment the process was started with, otherwise off)
+compatdb:   vulkan_capture = unset (upstream: no capture layer)
+compatdb:   metal_capture = unset (upstream: no Metal capture layer)
+compatdb:   dll_overrides = d3dx9_24,d3dx9_25,d3dx9_26,d3dx9_27,d3dx9_28,d3dx9_29,d3dx9_30,d3dx9_31,d3dx9_32,d3dx9_33,d3dx9_34,d3dx9_35,d3dx9_36,d3dx9_37,d3dx9_38,d3dx9_39,d3dx9_40,d3dx9_41,d3dx9_42,d3dx9_43,d3dx10_33,d3dx10_34,d3dx10_35,d3dx10_36,d3dx10_37,d3dx10_38,d3dx10_39,d3dx10_40,d3dx10_41,d3dx10_42,d3dx10_43,d3dx11_42,d3dx11_43,d3dcompiler_33,d3dcompiler_34,d3dcompiler_35,d3dcompiler_36,d3dcompiler_37,d3dcompiler_38,d3dcompiler_39,d3dcompiler_40,d3dcompiler_41,d3dcompiler_42,d3dcompiler_43,d3dcompiler_46,d3dcompiler_47=n,b (built-in); winemenubuilder.exe=d (WINE_COMPATDB_FILE line 1)
+compatdb:   dll_overrides mshtml=default, WINE_COMPATDB_FILE line 1: removes the override from built-in
+compatdb:   dpi_aware = true, built-in
+compatdb:   large_address_aware = unset (upstream: the executable's large-address-aware flag)
+compatdb:   gcmouse = true, built-in
+compatdb:   emulate_modeset = true, built-in
+compatdb:   force_nx = true, built-in
+compatdb:   opengl = egl, built-in
+compatdb:   linger_at_exit = off, WINE_COMPATDB_APP_PID unset
+compatdb:   arguments = unset (upstream: the command line the process was started with)
+compatdb:   debug_channels = unset (upstream: the WINEDEBUG the process was started with)
+compatdb:   env FEX_X87REDUCEDPRECISION=1, built-in: replaced by a later entry from WINE_COMPATDB_FILE line 1
+compatdb:   env FEX_X87REDUCEDPRECISION=, WINE_COMPATDB_FILE line 1: removes the value from built-in
+0024:err:module:import_dll Library ocmissing.dll (which is needed by L"C:\\t\\loader-x86\\ocmiddle.dll") not found
+0024:err:module:import_dll Library ocmiddle.dll (which is needed by L"C:\\t\\loader-x86\\dep.exe") not found
+0024:err:module:loader_init Importing dlls for L"C:\\t\\loader-x86\\dep.exe" failed, status c0000135
