@@ -6,6 +6,7 @@ preference of the real app is touched, and nothing in the app exists for this te
 import argparse
 import contextlib
 import functools
+import hashlib
 import http.server
 import json
 import os
@@ -417,7 +418,7 @@ def keeps_everything(t, bench):
 
 def until_it_waits(t, bench, app, program):
     bench.start(app)
-    bench.wait_for_buttons(INSTALL, LATER, SKIP)
+    print("offered:", bench.wait_for_buttons(INSTALL, LATER, SKIP)["texts"][1])
     # Before its main file runs, the app does not know of a program that it has not opened itself.
     earlier = len(t.sessions(program))
     t.open_from_finder(program)
@@ -477,11 +478,28 @@ def close_programs(t):
 
 
 def published(t, bench):
-    """After a release: an older copy sees it on GitHub. Only looked at: installed, it would be the real app, in the real folders."""
-    bench.start(bench.copy("0.0.1", "published", published=True))
-    print("offered:", bench.wait_for_buttons(INSTALL, LATER, SKIP))
-    bench.press(LATER)
+    """After a release: an older copy finds it on GitHub, downloads, checks and installs it.
+
+    What it installs is the real app, which would open the real folders, so it must not start here. A program that is open holds
+    the update back, and whoever quits then gets the new version without it being opened.
+    """
+    t.set_up()
+    program = t.install(t.fixtures.hello("x86"))
+    app = bench.copy("0.0.1", "published", published=True)
+    until_it_waits(t, bench, app, program)
     bench.quit()
+    released = plistlib.loads((bench.options.app / "Contents/Info.plist").read_bytes())
+    t.wait_for("the release to be in place", lambda: (app / "Contents/Info.plist").exists() and version_of(app) != "0.0.1", PATIENCE)
+    t.check(intact(app), "the signature of the release is damaged")
+    t.equal(contents(app), contents(bench.options.app), "what is installed, against what was made")
+    print("installed from GitHub:", released["CFBundleShortVersionString"])
+    close_programs(t)
+    t.nothing_runs(PATIENCE)
+
+
+def contents(app):
+    files = (path for path in app.rglob("*") if path.is_file() and not path.is_symlink())
+    return {str(path.relative_to(app)): hashlib.sha256(path.read_bytes()).hexdigest() for path in files}
 
 
 def nothing_about_the_person(t, asked):
