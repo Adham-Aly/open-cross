@@ -12,6 +12,10 @@ const REDUCED_PRECISION: &str = "FEX_X87REDUCEDPRECISION";
 const LENIENT_SHADERS: &str = "allow_glsl_extension_directive_midshader";
 /// How the engine notices that a program changes code it has run.
 const CODE_CHECKS: &str = "FEX_SMCCHECKS";
+/// What the emulator may use of the processor. By itself it does without [`AFP`] in 64-bit programs.
+const PROCESSOR: &str = "FEX_HOSTFEATURES";
+/// It does not check whether the processor has it.
+const AFP: &str = "enableafp";
 /// Draws Steam's windows.
 const STEAM_WEB: &str = "steamwebhelper.exe";
 
@@ -26,8 +30,10 @@ pub fn env_name_allowed(name: &str) -> bool {
         && compatdb_core::check_env_name(name).is_ok()
 }
 
-/// What the files of a program at a Windows path say about it.
+/// What the files of a program at a Windows path say about it, and what this Mac has.
 pub(crate) trait Evidence {
+    /// See [`oc_proc::mac::has_afp`].
+    fn has_afp(&self) -> bool;
     /// Does it count with more digits than the engine's fast arithmetic has?
     fn needs_exact(&self, path: &str) -> bool;
     /// Is it a game of RPG Maker VX Ace?
@@ -42,6 +48,9 @@ pub(crate) fn text(bottle: &BottleFile, release: &Release, evidence: &impl Evide
     let mut table = Table::new();
     // Before the look into the files: what a program needs does not hold for the game it may start.
     let mut all = everybody(bottle, release, &groups).map_err(refused)?;
+    if release.afp && evidence.has_afp() {
+        all.set_env(PROCESSOR, AFP).map_err(refused)?;
+    }
     if !release.visual_cpp && evidence.wants_microsofts_runtime() {
         all = all.with_dll_override(DllOverride::new(visual_cpp::PREFERRED).map_err(refused)?);
     }

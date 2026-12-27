@@ -49,18 +49,26 @@ impl Sight {
     }
 }
 
+/// Runs a Windows command beside the programs of a bottle.
+pub fn ask_engine(
+    store: &Store,
+    layout: &Layout,
+    bottle: BottleId,
+    tree: u32,
+    command: &[String],
+    cancel: &CancelToken,
+) -> Result<RunOutput> {
+    // When the program ends in this moment, the question begins a session of its own, and nobody may change the bottle meanwhile.
+    let _lock = store.lock_shared(bottle, Duration::ZERO)?;
+    let bottle = store.load(bottle)?;
+    let engine = Mach9::new(layout.clone(), bottle.engine.clone(), oc_engine::server_base());
+    let plan = engine.plan_command(&bottle, tree, command, &[])?;
+    engine.ask(&plan, cancel)
+}
+
 /// Does any program of the bottle have a window that is not hidden? None when nobody can tell.
 pub fn ask(store: &Store, layout: &Layout, bottle: BottleId, tree: u32, cancel: &CancelToken) -> Option<bool> {
-    let ask = || {
-        // When the program ends in this moment, the question begins a session of its own, and nobody may change the bottle
-        // meanwhile.
-        let _lock = store.lock_shared(bottle, Duration::ZERO)?;
-        let bottle = store.load(bottle)?;
-        let engine = Mach9::new(layout.clone(), bottle.engine.clone(), oc_engine::server_base());
-        let plan = engine.plan_command(&bottle, tree, &QUESTION.map(String::from), &[])?;
-        engine.ask(&plan, cancel)
-    };
-    match ask() {
+    match ask_engine(store, layout, bottle, tree, &QUESTION.map(String::from), cancel) {
         Ok(done) => has_window(&done.output),
         Err(e) => {
             tracing::warn!("cannot ask Windows for its windows: {}", support::describe(&e));
@@ -71,8 +79,13 @@ pub fn ask(store: &Store, layout: &Layout, bottle: BottleId, tree: u32, cancel: 
 
 /// Ends what a cancelled question has left in the bottle's session.
 pub fn end_asking(engine: &Mach9, tree: &Path) {
+    end_programs(engine, tree, QUESTION[0]);
+}
+
+/// Those that count as the engine's own.
+pub fn end_programs(engine: &Mach9, tree: &Path, image: &str) {
     let session = engine.session(tree).ok().flatten();
-    let asked = |p: &&EngineProcess| p.system && p.image.eq_ignore_ascii_case(QUESTION[0]);
+    let asked = |p: &&EngineProcess| p.system && p.image.eq_ignore_ascii_case(image);
     for process in session.iter().flat_map(|s| &s.processes).filter(asked) {
         if let Err(e) = oc_proc::kill(process, libc::SIGKILL) {
             tracing::warn!("{}", support::describe(&e));

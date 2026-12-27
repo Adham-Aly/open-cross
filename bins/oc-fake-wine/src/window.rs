@@ -1,7 +1,12 @@
 //! The window of a fake program: tiny, in a corner, behind everything else. It never takes the keyboard or the mouse, and its
 //! process cannot become the active app.
 
-use objc2::{MainThreadMarker, MainThreadOnly, msg_send, rc::Retained, runtime::AnyObject, sel};
+use objc2::{
+    MainThreadMarker, MainThreadOnly, msg_send,
+    rc::Retained,
+    runtime::{AnyObject, Sel},
+    sel,
+};
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSBackingStoreType, NSColor, NSPanel, NSScreen,
     NSWindowCollectionBehavior, NSWindowStyleMask,
@@ -53,12 +58,25 @@ fn use_graphics_chip(draws: bool) {
     }
 }
 
-/// The window, once it is there. It lives as long as the process.
+/// The window, once it is there, and beside it the one that takes its place when a game changes between a window and the whole
+/// screen. They live as long as the process.
 static WINDOW: AtomicPtr<AnyObject> = AtomicPtr::new(ptr::null_mut());
+static COVER: AtomicPtr<AnyObject> = AtomicPtr::new(ptr::null_mut());
 
 /// Takes it off the screen. For any thread; false before the window has come.
 pub fn hide() -> bool {
-    let window = WINDOW.load(Ordering::Acquire);
+    tell(&COVER, sel!(orderOut:));
+    tell(&WINDOW, sel!(orderOut:))
+}
+
+/// The same for a change between the two.
+pub fn cover(covers: bool) -> bool {
+    let (shown, hidden) = if covers { (&COVER, &WINDOW) } else { (&WINDOW, &COVER) };
+    tell(shown, sel!(orderBack:)) && tell(hidden, sel!(orderOut:))
+}
+
+fn tell(window: &AtomicPtr<AnyObject>, what: Sel) -> bool {
+    let window = window.load(Ordering::Acquire);
     if window.is_null() {
         return false;
     }
@@ -67,7 +85,7 @@ pub fn hide() -> bool {
     let () = unsafe {
         msg_send![
             window,
-            performSelectorOnMainThread: sel!(orderOut:),
+            performSelectorOnMainThread: what,
             withObject: ptr::null::<AnyObject>(),
             waitUntilDone: true,
         ]
@@ -81,26 +99,35 @@ pub fn show(look: Look) -> ! {
     let app = NSApplication::sharedApplication(main);
     app.setActivationPolicy(NSApplicationActivationPolicy::Prohibited);
     let (width, height) = if look == Look::Tiny { (SIZE, SIZE) } else { LARGE };
-    let mut place = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(width, height));
-    if look == Look::Covering {
-        place = NSScreen::screens(main)
-            .firstObject()
-            .map_or(place, |screen| screen.frame());
+    let window = panel(main, NSSize::new(width, height), look != Look::Tiny);
+    if matches!(look, Look::Empty | Look::Drawn) {
+        use_graphics_chip(look == Look::Drawn);
     }
+    if matches!(look, Look::Covering | Look::Windowed) {
+        let size = NSScreen::screens(main).firstObject().map(|screen| screen.frame().size);
+        let cover = panel(main, size.unwrap_or(NSSize::new(width, height)), true);
+        if look == Look::Covering { &cover } else { &window }.orderBack(None);
+        COVER.store(Retained::into_raw(cover).cast(), Ordering::Release);
+    } else {
+        window.orderBack(None);
+    }
+    WINDOW.store(Retained::into_raw(window).cast(), Ordering::Release);
+    app.run();
+    unreachable!("the app is never told to end")
+}
+
+fn panel(main: MainThreadMarker, size: NSSize, is_faint: bool) -> Retained<NSPanel> {
     let style = NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel;
     let window = NSPanel::initWithContentRect_styleMask_backing_defer(
         NSPanel::alloc(main),
-        place,
+        NSRect::new(NSPoint::new(0.0, 0.0), size),
         style,
         NSBackingStoreType::Buffered,
         false,
     );
     window.setBackgroundColor(Some(&NSColor::systemGrayColor()));
-    if look != Look::Tiny {
+    if is_faint {
         window.setAlphaValue(FAINT);
-    }
-    if matches!(look, Look::Empty | Look::Drawn) {
-        use_graphics_chip(look == Look::Drawn);
     }
     window.setHidesOnDeactivate(false);
     window.setBecomesKeyOnlyIfNeeded(true);
@@ -110,8 +137,5 @@ pub fn show(look: Look) -> ! {
             | NSWindowCollectionBehavior::Stationary
             | NSWindowCollectionBehavior::IgnoresCycle,
     );
-    window.orderBack(None);
-    WINDOW.store(Retained::into_raw(window).cast(), Ordering::Release);
-    app.run();
-    unreachable!("the app is never told to end")
+    window
 }

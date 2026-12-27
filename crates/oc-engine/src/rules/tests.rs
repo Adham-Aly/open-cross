@@ -10,8 +10,12 @@ struct Shown {
     exact: &'static str,
     rgss3: Option<Target>,
     microsofts: bool,
+    afp: bool,
 }
 impl Evidence for Shown {
+    fn has_afp(&self) -> bool {
+        self.afp
+    }
     fn needs_exact(&self, path: &str) -> bool {
         path == self.exact
     }
@@ -164,6 +168,30 @@ fn games_of_rpg_maker_vx_ace_get_what_the_engine_needs() {
                 _ => usual,
             };
             assert_eq!(super::text(&b, release, &shown).unwrap(), own, "{:?}", release.id);
+        }
+    }
+}
+
+/// Without it 64-bit programs count wrongly after a callback, and in some games Down acts as if it was held. On a processor
+/// that lacks the feature the emulator would use it all the same, and every result would be wrong.
+#[test]
+fn every_program_counts_as_it_asked_to() {
+    let mut b = bottle(vec![program(r"C:\Games\Game.exe"), program(r"C:\editor.exe")]);
+    for kind in [BottleKind::Program, BottleKind::Steam] {
+        b.kind = kind;
+        for release in crate::releases() {
+            for afp in [true, false] {
+                let shown = Shown {
+                    afp,
+                    ..Shown::default()
+                };
+                let table = Table::parse_strict(&super::text(&b, release, &shown).unwrap()).unwrap();
+                for exe in ["Game.exe", "a launcher's child.exe", STEAM_WEB] {
+                    let given = table.preview(exe, &VersionInfo::default());
+                    let expected = afp.then_some(Some("enableafp"));
+                    assert_eq!(given.env_value(PROCESSOR), expected, "{:?} {exe}", release.id);
+                }
+            }
         }
     }
 }

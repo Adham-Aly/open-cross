@@ -21,7 +21,7 @@ pub use releases::{
     releases, runs_here,
 };
 pub use rules::env_name_allowed;
-pub use window::{game_engine, window_options};
+pub use window::{game_engine, has_window_option, window_options};
 
 use oc_model::*;
 use oc_steam::Game;
@@ -170,6 +170,9 @@ impl<'a> Files<'a> {
     }
 }
 impl rules::Evidence for Files<'_> {
+    fn has_afp(&self) -> bool {
+        oc_proc::mac::has_afp()
+    }
     fn needs_exact(&self, path: &str) -> bool {
         self.engine.needs_exact(self.bottle, path)
     }

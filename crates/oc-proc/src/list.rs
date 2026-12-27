@@ -178,6 +178,10 @@ fn is_system(image: &str, arguments: &[String]) -> bool {
     let (folder, file) = image.rsplit_once('\\').unwrap_or(("", &image));
     let name = file.strip_suffix(".exe").unwrap_or(file);
     let has = |switch: &str| arguments.iter().any(|a| a.eq_ignore_ascii_case(switch));
+    // Our own helper looks after a program that runs, and must not be taken for one. As an installer's runner it is given a file.
+    if (folder, name) == ("c:\\opencross", "oc-runner") {
+        return has("--to-window") || has("--let-go");
+    }
     // Games have files called start.exe and services.exe too: outside the Windows folder the name says nothing.
     let known_place = match folder.split_once(":\\").map(|(_, f)| f) {
         Some("windows" | "windows\\system32" | "windows\\syswow64") => true,
@@ -249,6 +253,10 @@ mod tests {
         let debugger = "C:\\windows\\system32\\winedbg.exe";
         check("wine", &[debugger, "--command", "info wnd"], debugger, true);
         check("wine", &[debugger, "--auto", "32", "96"], debugger, false);
+        let ours = "C:\\opencross\\oc-runner.exe";
+        check("wine", &[ours, "--to-window"], ours, true);
+        check("wine", &[ours, "--let-go"], ours, true);
+        check("wine", &[ours, "C:\\opencross\\job.txt"], ours, false);
     }
 
     #[test]

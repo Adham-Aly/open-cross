@@ -28,15 +28,15 @@ The guiding principle, for every flow:
 - `crates/oc-testkit`, `oc-ffi-testing`, `bins/oc-fake-wine`: only for tests. They hold the stand-in for the engine, called `fake`.
 - `bins/opencross-helper` starts and watches programs, `opencross-launcher` is the program inside each Mac app, `ocx` is the command line for developers.
 - `app/`: the interface in Swift, its words in `Strings*.swift`. Generated, never edited by hand: `CoreBindings`, `opencrossFFI`, `Support/Brand.swift`.
-- `win/`: the runner for installers inside Windows, and test programs, in C. `third_party/`: copied code, each part with its licence.
+- `win/`: `oc-runner.exe`, which works inside Windows for installers and for games that run, and test programs, in C. `third_party/`: copied code, each part with its licence.
 - `tools/`: everything you run. `tools/e2e/`: tests of the whole app. `test-programs/LIST.md`: where the real programs for tests come from.
 
 ## How it works
 
 - A **bottle** is the private Windows of one program: `bottle.toml` and numbered folder trees, `trees/<n>`. People never see the word.
 - The live tree is never changed by an install. Work happens in an APFS clone, one atomic write of `bottle.toml` switches to it, and Undo goes back.
-- Opening: the Mac app of a program becomes the helper, which puts itself into the sandbox and then becomes the engine, all in one process.
-- A watcher outside the sandbox reads the log and sees how the start went. When it fails, it tries up to two changes and keeps what helped.
+- Opening: the Mac app of a program becomes the helper, which puts itself into the sandbox and then becomes the engine, all in one process. macOS takes that for an app in `faces/`, which has the program's name and icon.
+- A watcher outside the sandbox reads the log and sees how the start went. When it fails, it tries up to two changes and keeps what helped. A game that fills the screen by itself is sent into a window (`cover.rs`).
 
 ## Commands
 
@@ -87,7 +87,7 @@ You need Xcode 27.2, Rust 1.98 or later installed with rustup, and 15 GB of free
 - 0.4.0 has no Mullion, which is our Alternative graphics. On a Mac with macOS 27, `--engine 0.4.0` runs it too.
 - Direct3D 12 is only for 64-bit programs, and Compatible graphics have none. `d3d12.dll` stays there without a device, because Unity 6 ends when it is missing.
 - Steam can hang at its first start, a fault of the engine. The helper then closes it and opens it again, once.
-- Also broken in 0.9.0-rc.1: Paint.NET 5 (Direct2D), OpenTTD at some window widths, Unigine Valley with OpenGL. PowerShell is an empty stand-in, so we switch it off.
+- Also broken in 0.9.0-rc.1: Paint.NET 5 (Direct2D), OpenTTD at some window widths, Unigine Valley with OpenGL. PowerShell is an empty stand-in, so we switch it off. In both, a key stays held when another Mac app comes to the front before its release: the watcher lets go of it. In both, and by its source in 0.9.0, a call from Windows back into a 64-bit program can spoil its arithmetic on an M4: `afp` in `engines.toml`.
 - Never possible: Windows drivers, kernel anti-cheat, 16-bit programs. `crates/oc-help/data/` lists programs known not to work, and Windows components with hashes.
 
 ## Release

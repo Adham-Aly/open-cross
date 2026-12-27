@@ -198,6 +198,7 @@ pub fn is_system(image: &str, args: &[String]) -> bool {
     match name {
         "explorer" => args.iter().any(|a| a.to_lowercase().starts_with("/desktop")),
         "winedbg" => args == ["--command", "info wnd"],
+        "oc-runner" => matches!(args, [service] if service.starts_with("--")),
         "services" | "winedevice" | "plugplay" | "svchost" | "rpcss" | "conhost" | "tabtip" | "wineboot" | "start" => {
             true
         }

@@ -10,14 +10,14 @@ build() { # <name> <libraries...>
     "$OC_LLVM_MINGW/bin/$t-w64-mingw32-clang" -O1 -Wall -Wno-unused-value -o "$out/$n-$a.exe" "$here/$n.c" "$@"
   done
 }
-build scale -lgdi32; build gfx; build lang; build x87; build sync
+build scale -lgdi32; build gfx; build lang; build x87; build numbers; build sync
 build dpi -lgdi32; for a in x86 x64; do mv "$out/dpi-$a.exe" "$out/dpi-plain-$a.exe"; done
 build dpi -lgdi32 -DAWARE; for a in x86 x64; do mv "$out/dpi-$a.exe" "$out/dpi-aware-$a.exe"; done
 build browser -lole32 -lgdi32 -luuid
 build present -ld3d9 -ld3d11 -ldxgi -lopengl32 -lgdi32
 [ -z "${VULKAN_HEADERS:-}" ] || build vk -I"$VULKAN_HEADERS"
 "$OC_LLVM_MINGW/bin/i686-w64-mingw32-clang" -O1 -Wall -o "$out/present8-x86.exe" "$here/present8.c" -ld3d8
-build pad -ldinput8 -lsetupapi -lwinmm
+build input -ldinput8 -ldxguid -lsetupapi -lwinmm -lhid -lruntimeobject -lgdi32
 build html -lole32 -loleaut32 -lurlmon -luuid
 build sound -lole32 -lwinmm -ldsound
 "$OC_LLVM_MINGW/bin/i686-w64-mingw32-clang" -O1 -Wall -Wl,--disable-nxcompat -o "$out/nx-x86.exe" "$here/nx.c"

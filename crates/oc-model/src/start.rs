@@ -140,6 +140,10 @@ pub struct StartFile {
     /// Did it cover the whole screen when it was last seen? None: never seen. Stays when the program's files change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub full_screen: Option<bool>,
+    /// It is not asked to be a window: the person has chosen full screen while it ran, or it does not let go of that. Until it was
+    /// seen in a window again. Stays like `full_screen`, which also says what a game does without being told.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keeps_full_screen: bool,
     /// Main files that were replaced because the program did not start with them, as Windows paths. Stays like `full_screen`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub wrong: Vec<String>,

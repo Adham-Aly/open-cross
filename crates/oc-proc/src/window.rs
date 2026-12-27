@@ -6,9 +6,9 @@ use objc2_core_foundation::{
     CFBoolean, CFDictionary, CFNumber, CFRetained, CFRunLoop, CFString, CFType, CGRect, kCFRunLoopDefaultMode,
 };
 use objc2_core_graphics::{
-    CGDirectDisplayID, CGDisplayBounds, CGError, CGGetActiveDisplayList, CGMainDisplayID,
-    CGRectMakeWithDictionaryRepresentation, CGWindowListCopyWindowInfo, CGWindowListOption, kCGWindowAlpha,
-    kCGWindowBounds, kCGWindowIsOnscreen, kCGWindowLayer, kCGWindowOwnerPID,
+    CGDirectDisplayID, CGDisplayBounds, CGError, CGEventSource, CGEventSourceStateID, CGEventType,
+    CGGetActiveDisplayList, CGMainDisplayID, CGRectMakeWithDictionaryRepresentation, CGWindowListCopyWindowInfo,
+    CGWindowListOption, kCGWindowAlpha, kCGWindowBounds, kCGWindowIsOnscreen, kCGWindowLayer, kCGWindowOwnerPID,
 };
 use std::{
     thread,
@@ -45,6 +45,47 @@ pub fn has_window(pids: &[i32]) -> bool {
 /// Is one of their windows on the screen now? Not one that is minimised, on another Space, or hidden by the program.
 pub fn is_on_screen(pids: &[i32]) -> bool {
     !pids.is_empty() && windows().iter().any(|w| w.on_screen && counts(w, pids))
+}
+
+/// Does the frontmost window belong to one of them? The menu bar, the Dock and messages of macOS lie above all windows and do not
+/// count.
+pub fn is_in_front(pids: &[i32]) -> bool {
+    !pids.is_empty() && has_front(&windows(), pids)
+}
+
+fn has_front(windows: &[Window], pids: &[i32]) -> bool {
+    let mut visible = windows.iter().filter(|w| w.on_screen && counts(w, &[w.owner]));
+    visible
+        .find(|w| w.layer == 0 || pids.contains(&w.owner))
+        .is_some_and(|w| pids.contains(&w.owner))
+}
+
+/// How long ago somebody pressed a key on this Mac. Which one, and in which app, is not known.
+pub fn since_key() -> Duration {
+    since(&[CGEventType::KeyDown, CGEventType::FlagsChanged])
+}
+
+/// The same for Command, Option, Control, Shift and fn.
+pub fn since_modifier() -> Duration {
+    since(&[CGEventType::FlagsChanged])
+}
+
+/// The same for keys and the buttons of the mouse.
+pub fn since_press() -> Duration {
+    since(&[
+        CGEventType::KeyDown,
+        CGEventType::LeftMouseDown,
+        CGEventType::RightMouseDown,
+        CGEventType::OtherMouseDown,
+    ])
+}
+
+fn since(kinds: &[CGEventType]) -> Duration {
+    let ago = |kind: &CGEventType| {
+        let seconds = CGEventSource::seconds_since_last_event_type(CGEventSourceStateID::HIDSystemState, *kind);
+        Duration::try_from_secs_f64(seconds).unwrap_or(Duration::MAX)
+    };
+    kinds.iter().map(ago).min().unwrap_or(Duration::MAX)
 }
 
 /// Is one of their windows at least this large? Width and height in points.
@@ -294,6 +335,22 @@ mod tests {
         assert_eq!(choose_owner(&[hidden, front, back], &[1, 3]), Some(3));
         assert_eq!(choose_owner(&[hidden, front, back], &[1]), Some(1));
         assert_eq!(choose_owner(&[hidden, front, back], &[4]), None);
+    }
+
+    #[test]
+    fn the_first_ordinary_window_is_in_front() {
+        let of = |owner, layer| Window { owner, layer, ..WINDOW };
+        let hidden = Window {
+            on_screen: false,
+            ..of(7, 0)
+        };
+        assert!(has_front(&[of(1, 25), hidden, of(7, 0), of(2, 0)], &[7]));
+        assert!(!has_front(&[of(2, 0), of(7, 0)], &[7]));
+        // A game that stays above all others is in front of what macOS shows there.
+        assert!(has_front(&[of(1, 25), of(7, 21), of(2, 0)], &[7]));
+        assert!(!has_front(&[of(1, 25)], &[7]) && !has_front(&[], &[7]));
+        // The desktop has layers of its own.
+        assert!(!has_front(&[of(1, -2_147_483_603), hidden], &[7]));
     }
 
     #[test]

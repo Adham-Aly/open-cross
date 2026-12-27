@@ -3,9 +3,11 @@
 //! It reads what the program prints, looks for its first window, serves link requests, and writes down how it ended.
 
 use crate::{
+    cover::{Cover, Press},
     engine_process,
     guard::BROKEN,
     health::{Health, Look, Watch},
+    in_session::{Errand, Service},
     links::Links,
     mac::Mac,
     outcome::{CRASH_BEFORE_END, Facts, outcome},
@@ -64,8 +66,10 @@ const FILM_TICKS: u32 = 10;
 /// How long the engine may take to list its windows. It needs less than a second, more on a busy Mac. A program that ends
 /// meanwhile stays open until then: the first one of a session waits for all others.
 const ANSWER_LIMIT: Duration = Duration::from_secs(20);
-/// How often it is looked whether a game covers the screen, in ticks.
-const SCREEN_TICKS: u32 = 4;
+/// How often it is looked whether a game covers the screen and is in front, in ticks. At first it is done at each.
+const SCREEN_TICKS: u32 = 2;
+/// A press so long ago may have caused what is seen now.
+const JUST_NOW: Duration = Duration::from_secs(3);
 /// How often a session is looked at whose first program has ended.
 const LATE_LOOK: Duration = Duration::from_secs(5);
 
@@ -166,9 +170,16 @@ pub fn watch(support: &Path, args: Args, again: bool) -> Result<()> {
         real_window: None,
         health: Watch::new(is_game),
         drawing: is_game.then(Drawing::default),
+        // Steam starts games of all kinds, and what a person chooses in one is not meant for the others.
         cover: program
-            .and_then(|p| oc_engine::game_engine(&layout, &bottle, p))
-            .map(|_| Cover::default()),
+            .filter(|p| p.class == ProgramClass::Game || oc_engine::game_engine(&layout, &bottle, p).is_some())
+            .filter(|p| bottle.kind != BottleKind::Steam && !oc_engine::has_window_option(&p.args))
+            .map(|p| Cover::new(starts.read(&bottle, p).keeps_full_screen)),
+        keys: is_game || bottle.kind == BottleKind::Steam,
+        in_front: false,
+        let_go: false,
+        to_window: false,
+        errand: None,
         // Steam works without a window for hours, and has a card of its own.
         sight: program
             .filter(|p| p.class != ProgramClass::Console && bottle.kind != BottleKind::Steam)
@@ -283,23 +294,6 @@ impl Drawing {
     }
 }
 
-/// Whether a game covers the screen.
-#[derive(Default)]
-struct Cover {
-    now: Option<bool>,
-    last: Option<bool>,
-}
-
-impl Cover {
-    /// A change counts when it was seen twice: many games go back to a window for the moment in which they end.
-    fn note(&mut self, seen: bool) {
-        if self.now.is_none() || self.last == Some(seen) {
-            self.now = Some(seen);
-        }
-        self.last = Some(seen);
-    }
-}
-
 /// What Windows was asked about its windows.
 struct Question {
     since: Instant,
@@ -335,8 +329,15 @@ struct Watcher {
     health: Watch,
     /// None for what is no game.
     drawing: Option<Drawing>,
-    /// None for what cannot be asked to open in a window.
+    /// None for what is no game, and for one whose window the person has set.
     cover: Option<Cover>,
+    /// Is a key that stays held a nuisance there?
+    keys: bool,
+    in_front: bool,
+    /// What is to be done in the program's session as soon as nothing else is.
+    let_go: bool,
+    to_window: bool,
+    errand: Option<Errand>,
     /// None for what may do without a window.
     sight: Option<Sight>,
     /// Where Windows' answer comes: does the bottle have a window that is not hidden?
@@ -391,10 +392,11 @@ impl Watcher {
             if ticks % FILM_TICKS == 0 {
                 self.look_at_unity();
             }
-            let is_unknown = self.cover.as_ref().is_some_and(|c| c.now.is_none());
-            if ticks % SCREEN_TICKS == 0 || (is_unknown && self.begun.elapsed() < EARLY) {
-                self.look_at_cover();
+            let is_early = self.window_since.is_some_and(|since| since.elapsed() < EARLY);
+            if ticks % SCREEN_TICKS == 0 || is_early {
+                self.look_at_screen();
             }
+            self.run_errands();
             self.look_at_health();
             if ticks % LATE_TICKS == 0 {
                 self.look_at_sight();
@@ -402,8 +404,8 @@ impl Watcher {
             }
             self.look_at_success();
         }
-        // The bottle must not look open because of our own question.
-        if self.end_question() && self.is_stop_asked() && !self.other_sessions() {
+        // The bottle must not look open because of our own question or errand.
+        if (self.end_question() | self.end_errand()) && self.is_stop_asked() && !self.other_sessions() {
             // It may have begun a session of its own after the app had looked. The app waits for this watcher.
             self.stop();
         }
@@ -532,27 +534,80 @@ impl Watcher {
         }
     }
 
-    fn look_at_cover(&mut self) {
-        if !self.session.window_seen || self.cover.is_none() {
+    /// Is the game in front, and does it cover the screen? One that does so by itself is asked to go into a window. The person's own
+    /// choice counts, and is kept.
+    fn look_at_screen(&mut self) {
+        if !self.session.window_seen || !(self.keys || self.cover.is_some()) {
             return;
         }
-        let seen = oc_proc::covers_screen(&self.own_programs());
-        if let (Some(cover), Some(seen)) = (&mut self.cover, seen) {
-            cover.note(seen);
+        let pids = self.own_programs();
+        let in_front = oc_proc::is_in_front(&pids);
+        let was_in_front = std::mem::replace(&mut self.in_front, in_front);
+        // macOS tells only the app in front that a key was let go. For Windows it would be held until it is pressed again.
+        self.let_go |= self.keys && was_in_front && oc_proc::since_key() < JUST_NOW;
+        self.let_go &= !in_front;
+
+        let Some(cover) = &mut self.cover else { return };
+        // In place of a killed watcher nobody knows when the first window came.
+        let open = self.window_since.unwrap_or(self.begun).elapsed();
+        let Some(seen) = oc_proc::covers_screen(&pids) else {
+            self.to_window |= cover.note_unseen(open);
+            return;
+        };
+        // A press that has brought the game to the front was no wish of that kind.
+        let pressed = || match () {
+            () if !(was_in_front && in_front && oc_proc::since_press() < JUST_NOW) => Press::Nothing,
+            () if oc_proc::since_modifier() < JUST_NOW => Press::Shortcut,
+            () => Press::Any,
+        };
+        let kept = cover.keeps();
+        self.to_window |= cover.note(seen, pressed, open, Instant::now());
+        self.to_window &= seen;
+        if cover.keeps() != kept {
+            self.keep_cover();
         }
+    }
+
+    /// One after the other. Both are about what the person sees or does now, so nothing waits for long.
+    fn run_errands(&mut self) {
+        if let Some(answer) = self.errand.as_ref().and_then(Errand::look) {
+            let done = self.errand.take().map(|e| e.service);
+            if let (Some(Service::ToWindow), Some(cover)) = (done, &mut self.cover) {
+                cover.answered(answer, Instant::now());
+            }
+        }
+        if self.errand.is_some() || self.is_stop_asked() {
+            return;
+        }
+        let service = if std::mem::take(&mut self.let_go) {
+            Service::LetGo
+        } else if std::mem::take(&mut self.to_window) {
+            Service::ToWindow
+        } else {
+            return;
+        };
+        self.errand = Some(Errand::send(
+            service,
+            &self.store,
+            &self.layout,
+            self.bottle,
+            self.session.tree,
+        ));
     }
 
     /// The next start depends on it.
     fn keep_cover(&self) {
-        let seen = self.cover.as_ref().and_then(|c| c.now);
-        let (Some(seen), Some(recovery), None) = (seen, &self.recovery, &self.ended_by_us) else {
+        let known = self.cover.as_ref().and_then(|c| Some((c.now()?, c.keeps())));
+        let (Some(known), Some(recovery), None) = (known, &self.recovery, &self.ended_by_us) else {
             return;
         };
         let kept = self.store.load(self.bottle).and_then(|b| {
             let Some(p) = b.programs.iter().find(|p| p.id == recovery.program) else {
                 return Ok(());
             };
-            recovery.starts.update(&b, p, |s| s.full_screen = Some(seen))
+            recovery.starts.update(&b, p, |s| {
+                (s.full_screen, s.keeps_full_screen) = (Some(known.0), known.1);
+            })
         });
         if let Err(e) = kept {
             tracing::warn!(
@@ -802,6 +857,11 @@ impl Watcher {
         let _ = question.answer.recv();
         sight::end_asking(&self.engine, &self.tree);
         true
+    }
+
+    fn end_errand(&mut self) -> bool {
+        let errand = self.errand.take();
+        errand.map(|e| e.end(&self.engine, &self.tree)).is_some()
     }
 
     fn ask_windows(&self) -> Question {
@@ -1089,23 +1149,6 @@ fn notice_termination() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_change_of_the_screen_counts_when_it_was_seen_twice() {
-        let mut cover = Cover::default();
-        let mut after = |seen| {
-            cover.note(seen);
-            cover.now
-        };
-        assert_eq!(after(false), Some(false));
-        assert_eq!([after(true), after(true)], [Some(false), Some(true)]);
-        // The moment in which a game ends.
-        assert_eq!(after(false), Some(true));
-        assert_eq!(
-            [after(true), after(false), after(false)],
-            [Some(true), Some(true), Some(false)]
-        );
-    }
 
     #[test]
     fn only_a_picture_that_changes_all_the_time_is_no_message() {

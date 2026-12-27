@@ -25,6 +25,15 @@
 # rgss3      how the engine notices changed code (FEX_SMCCHECKS) in games of RPG Maker VX Ace. Empty is its usual way. Their
 #            library writes code while it runs. With 0.9.0 the usual way ended every start, 8 of 8, with an illegal instruction,
 #            and "full" none of 5. With 0.4.0 the usual way ended none of 4. Tried with one game
+# afp        does its emulator have to use the feature AFP of the processor also for 64-bit programs? Its developer leaves it
+#            off there, because each call into Windows takes 20 ns longer: nothing that a game would show, but Python, which
+#            calls all the time, needs 1.5 times as long. But when Windows calls back into a program, Wine puts the status of
+#            the thread's arithmetic where its mode belongs (`call_user_mode_callback`, `bfi x1, x2, #0, #32`). After a single
+#            calculation without a result, such as 0/0, the smallest numbers then count as zero for good. Unity's
+#            `Mathf.Approximately(0, 0)` becomes false, and a game took no direction at all for Down, 14 times a second. With
+#            AFP the mode is right again as soon as the program asks for one, which games do many times for each picture. Until
+#            then it can stay wrong: the probe `numbers` counts how often. 32-bit programs are right anyway. The source of the
+#            final 0.9.0 has the fault too. Try the probe with every new release
 # env        only where its processes need variables that others do not. `{tree}` stands for the bottle's tree
 
 [[engine]]
@@ -42,6 +51,7 @@ lingers = true
 visual_cpp = true
 steam_web = []
 rgss3 = "full"
+afp = true
 
 [engine.archive]
 url = "https://github.com/athei/mach9/releases/download/v0.9.0-rc.1/wine-v0.9.0-rc.1-macos-arm64.tar.xz"
@@ -79,6 +89,7 @@ lingers = false
 visual_cpp = false
 steam_web = ["--disable-stack-profiler"]
 rgss3 = ""
+afp = true
 
 [engine.archive]
 url = "https://github.com/athei/mach9/releases/download/v0.4.0/wine-v0.4.0-macos-arm64.tar.xz"

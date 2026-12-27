@@ -514,6 +514,10 @@ impl Launch<'_> {
             Ok(link) => {
                 plan.sandbox.loader = Some(link.clone());
                 plan.program = link;
+                let launcher = self.args.launcher.as_deref();
+                if let Err(e) = face::show_icon(&self.layout, bottle.id, program.id, launcher) {
+                    tracing::warn!("Stage Manager shows no icon of the program: {}", support::describe(&e));
+                }
             }
             // Only the name in the menu bar is wrong then.
             Err(e) => tracing::warn!("the program goes by the engine's name: {}", support::describe(&e)),
@@ -521,17 +525,17 @@ impl Launch<'_> {
         Ok(plan)
     }
 
-    /// What makes a game open in a window. Nothing when it covered the screen last: the person wants that, or the game insists.
+    /// What makes a game open in a window. Nothing when the person wants full screen, or the game insists on it.
     fn window_options(&self, bottle: &BottleFile, program: &ProgramEntry) -> Vec<String> {
-        let full_screen = self.starts.read(bottle, program).full_screen;
+        let known = self.starts.read(bottle, program);
         let engine = oc_engine::game_engine(&self.layout, bottle, program);
-        match engine.filter(|_| full_screen != Some(true)) {
+        match engine.filter(|_| !known.keeps_full_screen) {
             Some(engine) => {
                 let (width, height) = oc_proc::main_screen();
                 // What Windows programs take for the size of the screen then.
                 let scale = if bottle.high_resolution { 2.0 } else { 1.0 };
                 let screen = ((width * scale) as u32, (height * scale) as u32);
-                oc_engine::window_options(engine, &program.args, full_screen.is_none(), screen)
+                oc_engine::window_options(engine, &program.args, known.full_screen.is_none(), screen)
             }
             None => Vec::new(),
         }

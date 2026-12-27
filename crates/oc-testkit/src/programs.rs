@@ -353,6 +353,7 @@ fn act(m: &dyn Machine, me: &Program, b: &Behaviour) -> Run<u32> {
     if b.window {
         pass_time(m, Duration::from_millis(b.window_after_ms), b.busy)?;
         m.window(match b.empty_on.contains(&m.graphics()?) {
+            _ if b.covers_screen && b.covers_after_ms > 0 => Look::Windowed,
             _ if b.covers_screen => Look::Covering,
             // A game that depends on its graphics draws.
             _ if b.empty_on.is_empty() && b.crash_on.is_empty() => Look::Tiny,
@@ -384,7 +385,11 @@ fn act(m: &dyn Machine, me: &Program, b: &Behaviour) -> Run<u32> {
     for child in b.spawn.iter().filter(|c| c.at_start) {
         start_child(m, me, child)?;
     }
-    pass_time(m, Duration::from_millis(b.sleep_ms), b.busy)?;
+    if b.window && b.covers_screen {
+        play_in_full_screen(m, b)?;
+    } else {
+        pass_time(m, Duration::from_millis(b.sleep_ms), b.busy)?;
+    }
     for file in &b.writes {
         match file {
             Write::File(path) => write_windows(m, path, None)?,
@@ -414,6 +419,64 @@ fn act(m: &dyn Machine, me: &Program, b: &Behaviour) -> Run<u32> {
         return crash(m, b, ACCESS_VIOLATION);
     }
     Ok(b.exit)
+}
+
+/// Where a game finds that `oc-runner.exe` asks it to go into a window. It takes the file away when it does.
+fn asked_to_leave(m: &dyn Machine) -> PathBuf {
+    m.tree().join("drive_c/opencross/alt-enter")
+}
+
+/// Lives for `sleep_ms`, and changes between a window and the whole screen. A file tells `oc-runner.exe` which it is.
+fn play_in_full_screen(m: &dyn Machine, b: &Behaviour) -> Run<()> {
+    let sign = asked_to_leave(m).with_file_name("covers");
+    if b.covers_after_ms == 0 {
+        write(&sign, b"")?;
+    }
+    let (began, life) = (Instant::now(), Duration::from_millis(b.sleep_ms));
+    let mut cover_at = (b.covers_after_ms > 0).then(|| Duration::from_millis(b.covers_after_ms));
+    let mut left = 0;
+    while began.elapsed() < life {
+        if cover_at.is_some_and(|at| began.elapsed() >= at) {
+            m.cover_screen(true)?;
+            write(&sign, b"")?;
+            cover_at = None;
+        }
+        if left < b.leaves_full_screen && cover_at.is_none() && fs::remove_file(asked_to_leave(m)).is_ok() {
+            m.cover_screen(false)?;
+            fs::remove_file(&sign)?;
+            left += 1;
+            if b.covers_again_after_ms > 0 {
+                cover_at = Some(began.elapsed() + Duration::from_millis(b.covers_again_after_ms));
+            }
+        }
+        m.sleep(Duration::from_millis(20))?;
+    }
+    let _ = fs::remove_file(sign);
+    Ok(())
+}
+
+/// `oc-runner.exe --to-window` and `--let-go`. Each call leaves a line in `services.txt` beside it.
+fn in_session(m: &dyn Machine, service: &str) -> Run<u32> {
+    const STAYS: u32 = 3;
+    const NOTHING_TO_DO: u32 = 4;
+    let calls = asked_to_leave(m).with_file_name("services.txt");
+    let mut calls = fs::File::options().create(true).append(true).open(calls)?;
+    writeln!(calls, "{service}")?;
+    if service == "--let-go" {
+        return Ok(0);
+    }
+    let question = asked_to_leave(m);
+    if !question.with_file_name("covers").exists() {
+        return Ok(NOTHING_TO_DO);
+    }
+    write(&question, b"")?;
+    for _ in 0..25 {
+        if !question.exists() {
+            return Ok(0);
+        }
+        m.sleep(Duration::from_millis(20))?;
+    }
+    Ok(if fs::remove_file(question).is_ok() { STAYS } else { 0 })
 }
 
 /// Beside the program, or in Windows' folder for programs of its kind.
@@ -597,6 +660,11 @@ struct Process<'a> {
 /// `oc-runner.exe`: starts one command and reports every process of it. Of `--as-x64` it only says that it was there.
 fn runner(m: &dyn Machine, args: &[String]) -> Run<u32> {
     const BAD_JOB: u32 = 2;
+    if let [service] = args
+        && service.starts_with("--")
+    {
+        return in_session(m, service);
+    }
     let job = args
         .first()
         .and_then(|file| tree::to_mac(m.tree(), file))

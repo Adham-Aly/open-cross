@@ -53,6 +53,8 @@ fn bottle_of(class: ProgramClass, behaviour: Behaviour) -> Bottle {
     home.with_fake_engine();
     let l = &home.layout;
     fs::copy(env!("CARGO_BIN_EXE_opencross-helper"), l.helper()).unwrap();
+    // The stand-in knows it by its name.
+    fs::write(l.runner(), oc_testkit::pe::Pe::new(Arch::X64).build()).unwrap();
     let settings = Settings {
         schema: 1,
         files_dir: l.files.clone(),

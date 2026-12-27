@@ -2,10 +2,13 @@
 //!
 //! `launch` and `run` become the engine through `exec`.
 
+mod cover;
 mod engine_process;
 mod face;
 mod guard;
 mod health;
+mod icon;
+mod in_session;
 mod launch;
 mod links;
 mod mac;

@@ -20,7 +20,10 @@ pub use list::processes_of;
 pub use lock::lock_holder;
 pub use tool::run_tool;
 pub use usage::{Usage, usage};
-pub use window::{activate, covers_screen, has_window, has_window_of, is_on_screen, main_screen, window_owner};
+pub use window::{
+    activate, covers_screen, has_window, has_window_of, is_in_front, is_on_screen, main_screen, since_key,
+    since_modifier, since_press, window_owner,
+};
 
 /// When the process started: microseconds since 1970 by the clock of that moment.
 ///

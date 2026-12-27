@@ -45,8 +45,8 @@ impl Starts {
             old => old,
         };
         // How a person likes to play a game does not change with an update, and what was tried has been tried.
-        let (full_screen, wrong, chosen_at, tried) = old
-            .map(|s| (s.full_screen, s.wrong, s.chosen_at, s.tried))
+        let (full_screen, keeps_full_screen, wrong, chosen_at, tried) = old
+            .map(|s| (s.full_screen, s.keeps_full_screen, s.wrong, s.chosen_at, s.tried))
             .unwrap_or_default();
         StartFile {
             schema: 1,
@@ -59,6 +59,7 @@ impl Starts {
             failed: Vec::new(),
             declined: Vec::new(),
             full_screen,
+            keeps_full_screen,
             wrong,
             chosen_at,
             tried,
@@ -213,7 +214,7 @@ mod tests {
             settings: "x".into(),
         };
         let change = |s: &mut StartFile| {
-            s.full_screen = Some(true);
+            (s.full_screen, s.keeps_full_screen) = (Some(true), true);
             s.wrong = vec![r"C:\Fx\setup.exe".into()];
             s.tried = vec![tried.clone()];
             (s.chosen_at, s.used_up) = (4, "x".into());
@@ -224,7 +225,7 @@ mod tests {
         fs::write(file, "a new version").unwrap();
         let known = c.starts.read(&c.b, p);
         assert!(known.proven.is_empty());
-        assert_eq!(known.full_screen, Some(true));
+        assert_eq!((known.full_screen, known.keeps_full_screen), (Some(true), true));
         assert_eq!((known.wrong.len(), known.chosen_at), (1, 4));
         // What was tried with the old files is worth telling, but new ones may well be helped by it.
         assert_eq!((known.tried, known.used_up.as_str()), (vec![tried], ""));

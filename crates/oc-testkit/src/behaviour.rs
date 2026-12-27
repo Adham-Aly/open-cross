@@ -69,6 +69,16 @@ pub struct Behaviour {
     /// Its window is as large as the screen, but it does not use the graphics chip. Nobody sees it.
     #[serde(skip_serializing_if = "is_default")]
     pub covers_screen: bool,
+    /// With `covers_screen`: it opens in a large window, and covers the screen only after this time, as games do that apply their
+    /// own settings when they have loaded.
+    #[serde(skip_serializing_if = "is_default")]
+    pub covers_after_ms: u64,
+    /// With `covers_screen`: how many times it goes into a window when it is asked to.
+    #[serde(skip_serializing_if = "is_default")]
+    pub leaves_full_screen: u32,
+    /// With `leaves_full_screen`: it covers the screen again so long after that.
+    #[serde(skip_serializing_if = "is_default")]
+    pub covers_again_after_ms: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub film: Option<Film>,
     /// The file in which it crashes. Left out: the report has no backtrace.

@@ -28,6 +28,7 @@ pub struct Release {
     pub(crate) visual_cpp: bool,
     pub(crate) steam_web: Vec<String>,
     pub(crate) rgss3: String,
+    pub(crate) afp: bool,
     #[serde(default)]
     pub(crate) env: BTreeMap<String, String>,
     pub(crate) archive: Download,

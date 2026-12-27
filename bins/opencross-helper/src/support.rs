@@ -1,11 +1,11 @@
 //! The support folder as the helper sees it: where it is, which paths follow from it, and what the helper leaves there.
 
-use oc_bottles::{Store, files};
+use oc_bottles::{Store, files, safe_fs};
 use oc_model::*;
 use std::{
     ffi::{CStr, OsStr},
-    fs::{self, OpenOptions},
-    os::unix::ffi::OsStrExt,
+    fs::{self, OpenOptions, Permissions},
+    os::unix::{ffi::OsStrExt, fs::PermissionsExt},
     path::{Path, PathBuf},
     sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
@@ -190,6 +190,24 @@ fn home() -> Option<PathBuf> {
     // SAFETY: the call succeeded, so this is a string inside `buffer`.
     let home = unsafe { CStr::from_ptr(entry.pw_dir) };
     Some(PathBuf::from(OsStr::from_bytes(home.to_bytes())))
+}
+
+const COPY_LIMIT: u64 = 64 << 20;
+
+/// Makes `to` equal `from`, an executable file, unless it does already. It shares the space of that.
+pub fn true_copy(from: &Path, to: &Path) -> Result<()> {
+    let wanted = safe_fs::read(from, COPY_LIMIT)?;
+    let is_same = || safe_fs::read(to, COPY_LIMIT).is_ok_and(|now| now == wanted);
+    if is_same() {
+        return Ok(());
+    }
+    safe_fs::remove(to)?;
+    let failed = |why: &str| OcError::new(Code::Internal, format!("{}: {why}", to.display()));
+    if !safe_fs::copy_in(from, to)? {
+        return Err(failed("something else is there"));
+    }
+    fs::set_permissions(to, Permissions::from_mode(0o755)).map_err(|e| failed("not executable").caused_by(e))?;
+    is_same().then_some(()).ok_or_else(|| failed("not a true copy"))
 }
 
 #[cfg(test)]

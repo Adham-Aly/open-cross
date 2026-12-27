@@ -195,6 +195,12 @@ impl Machine for Process {
         }
         Ok(())
     }
+    fn cover_screen(&self, covers: bool) -> Run<()> {
+        while !window::cover(covers) {
+            thread::sleep(Duration::from_millis(10));
+        }
+        Ok(())
+    }
     fn has_windows(&self) -> Run<bool> {
         Ok(self.server.has_windows()?)
     }

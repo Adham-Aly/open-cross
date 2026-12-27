@@ -4,6 +4,6 @@ launcher_id_prefix = "local.opencross.launcher"   # plus "." and the program ID
 support_folder = "OpenCross"
 files_folder = "OpenCross"
 launchers_folder = "OpenCross Apps"
-version = "0.1.3"
+version = "0.1.4"
 minimum_macos = "26.6"   # the oldest macOS the app runs on
 repository = "Adham-Aly/open-cross"   # on GitHub: where a copy of the app looks for newer versions

@@ -381,7 +381,7 @@ def list_engine(folder, minimum):
             parts["calls of the kernel past Apple's library"][f"{what}, {count} places"].add(name)
         text = file.strings("__cstring")
         for value in text:
-            if re.fullmatch(r"(kern|hw|machdep|vm|net|security)(\.[a-z0-9_]+)+", value):
+            if re.fullmatch(r"(kern|hw|machdep|vm|net|security)(\.[A-Za-z0-9_]+)+", value):
                 parts["values asked with sysctl"][value].add(name)
             if "/PrivateFrameworks/" in value:
                 parts["private frameworks named in text"][value[:160]].add(name)

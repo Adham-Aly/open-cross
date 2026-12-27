@@ -132,6 +132,7 @@ fn what_is_known_about_starts_round_trips() {
         failed: vec![remedy(FixId::UseDirect3d11)],
         declined: vec![remedy(FixId::StandardSync)],
         full_screen: Some(true),
+        keeps_full_screen: true,
         wrong: vec![r"C:\Fx\setup.exe".into()],
         chosen_at: 9,
         tried: vec![Tried {

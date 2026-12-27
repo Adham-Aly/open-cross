@@ -1,6 +1,8 @@
 /* oc-runner.exe: runs one Windows command and reports every process it starts, one JSON object per line.
  *
  * Usage: oc-runner.exe C:\opencross\job.txt [--as-x64]
+ *        oc-runner.exe --to-window | --let-go       for a program that runs already, see in-session.c. Exit code: 0 when it was
+ *                                                   done, 3 when the program stays in full screen, 4 with nothing to do
  *
  * --as-x64 is for Inno Setup installers, which may refuse to run or choose other files when Windows says that it is made
  * for ARM. The command and the first process it starts are told that Windows is x64. What the installer starts later,
@@ -29,6 +31,8 @@
  * Each line is one write, so a report cut off by a kill has only complete lines. Processes that the runner leaves
  * behind when it is killed keep running; whoever killed it stops the session.
  */
+#include "in-session.h"
+
 #include <windows.h>
 #include <tlhelp32.h>
 
@@ -545,6 +549,8 @@ int wmain(int argc, wchar_t **argv)
     HANDLE job, port;
     PROCESS_INFORMATION main_process;
 
+    if (argc == 2 && !wcscmp(argv[1], L"--to-window")) return to_window();
+    if (argc == 2 && !wcscmp(argv[1], L"--let-go")) return let_go();
     BOOL as_x64 = argc == 3 && !wcscmp(argv[2], L"--as-x64");
     if (argc != 2 && !as_x64) die("usage: oc-runner.exe <job file> [--as-x64]", ERROR_INVALID_PARAMETER);
     struct job work = read_job(argv[1]);

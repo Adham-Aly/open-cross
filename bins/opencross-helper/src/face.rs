@@ -6,13 +6,12 @@
 //! `ntdll.so`. Therefore the link leads to a second folder. It looks like the engine's app: a few of its files are there as
 //! copies, which share their space with the originals, and links lead to all others.
 
-use crate::support;
+use crate::{icon, support};
 use oc_bottles::{files, safe_fs};
 use oc_model::*;
 use plist::{Dictionary, Value};
 use std::{
-    fs::{self, Permissions},
-    os::unix::fs::PermissionsExt,
+    fs,
     path::{Path, PathBuf},
 };
 
@@ -23,16 +22,59 @@ const OTHERS: &str = "others";
 /// Tells macOS which app a program belongs to, before what stands inside the engine's own file.
 const IDENTITY: &str = "Contents/Info.plist";
 
-/// The engine looks for everything else from where these really are, so links would lead back to its own app.
-const COPIES: [&str; 4] = [
-    "MacOS/wine",
-    "SharedSupport/wine/lib/wine/aarch64-unix/ntdll.so",
-    // They belong to the signature of the first.
-    "Info.plist",
-    "embedded.provisionprofile",
+/// Where an engine keeps its app and what belongs to that.
+struct Shape {
+    /// So many folders above the loader begins what the second folder looks like.
+    up: usize,
+    /// The engine's app in there.
+    app: &'static str,
+    /// The engine looks for everything else from where these really are, so links would lead back to its own app.
+    copies: [&'static str; 4],
+}
+
+const SHAPES: [Shape; 2] = [
+    // Everything is inside the app.
+    Shape {
+        up: 3,
+        app: "",
+        copies: [
+            LOADER,
+            "Contents/SharedSupport/wine/lib/wine/aarch64-unix/ntdll.so",
+            // They belong to the signature of the first.
+            IDENTITY,
+            "Contents/embedded.provisionprofile",
+        ],
+    },
+    // The app lies beside the library, as in 0.4.0.
+    Shape {
+        up: 7,
+        app: "lib/wine/aarch64-unix/wine.app",
+        copies: [
+            "lib/wine/aarch64-unix/wine.app/Contents/MacOS/wine",
+            "lib/wine/aarch64-unix/ntdll.so",
+            "lib/wine/aarch64-unix/wine.app/Contents/Info.plist",
+            "lib/wine/aarch64-unix/wine.app/Contents/embedded.provisionprofile",
+        ],
+    },
 ];
 /// The seal of the engine's own app, and its second way to the loader.
 const LEFT_OUT: [&str; 3] = ["_CodeSignature", "CodeResources", "wine"];
+
+/// Gives the folders of a program its icon. They have been prepared.
+pub fn show_icon(layout: &Layout, bottle: BottleId, program: ProgramId, launcher: Option<&Path>) -> Result<()> {
+    let own = folder(layout, bottle, program);
+    let kept = layout.icons(bottle).join(format!("{program}.icns"));
+    // That of its Mac app is there for programs without a picture too.
+    let of_app = launcher.map(|app| app.join("Contents/Resources/icon.icns"));
+    let Some(icon) = of_app.into_iter().chain([kept]).find(|icon| icon.is_file()) else {
+        return Ok(());
+    };
+    let others = SHAPES.iter().map(|shape| own.join(OTHERS).join(shape.app));
+    for app in others.chain([own.clone()]).filter(|app| app.join(LOADER).exists()) {
+        icon::give(&app, &icon)?;
+    }
+    Ok(())
+}
 
 /// Prepares the folder and returns the link in it that leads to `engine`. The folder is outside the tree, so that programs
 /// cannot change it. Every part of it is replaced at once and by itself, because the same program may be starting already.
@@ -54,11 +96,11 @@ pub fn prepare(
     safe_fs::create_dir_all(&own)?;
     let is_open = server.is_none_or(|server| oc_sandbox::may_read(server, &own));
     let others = own.join(OTHERS);
-    let copied = if is_open { copy_app(engine, &others) } else { Ok(false) };
-    let loader = match copied.and_then(|done| match done {
+    let copied = if is_open { copy_app(engine, &others) } else { Ok(None) };
+    let loader = match copied.and_then(|app| match app {
         // Those of the engine's programs that never show a window must not come into the Dock.
-        true => write_name(&others, name, true).map(|()| Some(others.join(LOADER))),
-        false => Ok(None),
+        Some(app) => write_name(&app, name, true).map(|()| Some(app.join(LOADER))),
+        None => Ok(None),
     }) {
         Ok(loader) => loader,
         Err(e) => {
@@ -108,19 +150,27 @@ pub fn forget_removed(layout: &Layout, bottle: &BottleFile) -> Result<()> {
     Ok(())
 }
 
-/// False when `engine` is not inside an app as expected. Then only its first process can be given a name.
-fn copy_app(engine: &Path, to: &Path) -> Result<bool> {
+/// Returns the app in there. None when `engine` is not inside an app as expected. Then only its first process can be given a name.
+fn copy_app(engine: &Path, to: &Path) -> Result<Option<PathBuf>> {
     let Ok(real) = fs::canonicalize(engine) else {
-        return Ok(false);
+        return Ok(None);
     };
-    let Some(contents) = real.ancestors().nth(2) else {
-        return Ok(false);
-    };
-    if !COPIES.iter().all(|file| contents.join(file).is_file()) {
-        return Ok(false);
+    for shape in &SHAPES {
+        let from = real.ancestors().nth(shape.up);
+        let Some(from) = from.filter(|from| shape.copies.iter().all(|file| from.join(file).is_file())) else {
+            continue;
+        };
+        // After an update of the engine.
+        if SHAPES
+            .iter()
+            .any(|other| other.up != shape.up && safe_fs::exists(&to.join(other.copies[0])))
+        {
+            safe_fs::remove_tree(to)?;
+        }
+        mirror(from, to, &shape.copies)?;
+        return Ok(Some(to.join(shape.app)));
     }
-    mirror(contents, &to.join("Contents"), &COPIES)?;
-    Ok(true)
+    Ok(None)
 }
 
 /// Makes `to` look like `from`: `copies`, paths inside it, become files, and everything else links.
@@ -134,7 +184,8 @@ fn mirror(from: &Path, to: &Path, copies: &[&str]) -> Result<()> {
             .filter_map(|copy| copy.strip_prefix(name.as_str())?.strip_prefix('/'))
             .collect();
         if copies.contains(&name.as_str()) {
-            copy(&source, &target)?;
+            // The engine was checked when it was unpacked, so what equals it is as good. This is done at every start.
+            support::true_copy(&source, &target)?;
         } else if !inside.is_empty() {
             mirror(&source, &target, &inside)?;
         } else if !LEFT_OUT.contains(&name.as_str()) && !safe_fs::link(&source, &target)? {
@@ -150,23 +201,6 @@ fn mirror(from: &Path, to: &Path, copies: &[&str]) -> Result<()> {
     Ok(())
 }
 
-/// The engine was checked when it was unpacked, so what equals it is as good. This is done at every start.
-fn copy(from: &Path, to: &Path) -> Result<()> {
-    let wanted = safe_fs::read(from, COPY_LIMIT)?;
-    let is_same = || safe_fs::read(to, COPY_LIMIT).is_ok_and(|now| now == wanted);
-    if is_same() {
-        return Ok(());
-    }
-    safe_fs::remove(to)?;
-    let failed = |why: &str| OcError::new(Code::Internal, format!("{}: {why}", to.display()));
-    if !safe_fs::copy_in(from, to)? {
-        return Err(failed("something else is there"));
-    }
-    fs::set_permissions(to, Permissions::from_mode(0o755)).map_err(|e| failed("not executable").caused_by(e))?;
-    is_same().then_some(()).ok_or_else(|| failed("not a true copy"))
-}
-
-const COPY_LIMIT: u64 = 64 << 20;
 const LIMIT: u64 = 1 << 16;
 
 /// `hidden`: no icon in the Dock before the first window.
@@ -201,7 +235,7 @@ fn translated(name: &str, hidden: bool) -> Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
+    use std::{fs, os::unix::fs::PermissionsExt};
 
     struct Setup {
         _dir: tempfile::TempDir,
@@ -309,30 +343,26 @@ mod tests {
 
     /// An engine as it is on the disk, with a file that only this version has.
     fn engine(setup: &Setup, version: &str) -> PathBuf {
-        let app = setup
-            .layout
-            .support
-            .join("engine")
-            .join(version)
-            .join("wine.app/Contents");
+        let app = setup.layout.support.join("engine").join(version).join("wine.app");
         let more = [
-            "_CodeSignature/CodeResources",
-            "Frameworks/more.dylib",
-            "SharedSupport/wine/lib/wine/aarch64-unix/winemac.so",
-            "SharedSupport/wine/lib/wine/i386-windows/a.dll",
+            "Contents/_CodeSignature/CodeResources",
+            "Contents/Frameworks/more.dylib",
+            "Contents/SharedSupport/wine/lib/wine/aarch64-unix/winemac.so",
+            "Contents/SharedSupport/wine/lib/wine/i386-windows/a.dll",
         ];
-        let only = format!("SharedSupport/wine/lib/wine/only-{version}");
-        for file in COPIES.iter().copied().chain(more).chain([only.as_str()]) {
+        let copies = SHAPES[0].copies;
+        let only = format!("Contents/SharedSupport/wine/lib/wine/only-{version}");
+        for file in copies.iter().copied().chain(more).chain([only.as_str()]) {
             let path = app.join(file);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, format!("{version} {file}")).unwrap();
         }
-        let bin = app.join("SharedSupport/wine/bin");
+        let bin = app.join("Contents/SharedSupport/wine/bin");
         fs::create_dir(&bin).unwrap();
         std::os::unix::fs::symlink("../../../MacOS/wine", bin.join("wine")).unwrap();
         std::os::unix::fs::symlink(
             "../../../../../MacOS/wine",
-            app.join("SharedSupport/wine/lib/wine/aarch64-unix/wine"),
+            app.join("Contents/SharedSupport/wine/lib/wine/aarch64-unix/wine"),
         )
         .unwrap();
         bin.join("wine")
@@ -346,7 +376,7 @@ mod tests {
         let others = folder(&setup.layout, setup.bottle, setup.program).join(OTHERS);
         assert_eq!(fs::read_link(&link).unwrap(), others.join(LOADER));
         // Where the engine finds itself, seen from its library: still in here.
-        let library = others.join("Contents").join(COPIES[1]).canonicalize().unwrap();
+        let library = others.join(SHAPES[0].copies[1]).canonicalize().unwrap();
         assert!(library.starts_with(&others));
         assert!(fs::metadata(others.join(LOADER)).unwrap().permissions().mode() & 0o111 != 0);
         let unix = library.parent().unwrap();
@@ -362,6 +392,44 @@ mod tests {
         assert_eq!(names["CFBundleName"].as_string(), Some("Launcher"));
         assert_eq!(names["LSUIElement"].as_boolean(), Some(true));
         assert!(!setup.read().2);
+    }
+
+    /// An engine whose app lies beside its library.
+    fn older_engine(setup: &Setup) -> PathBuf {
+        let wine = setup.layout.support.join("engine/older/wine");
+        for file in SHAPES[1]
+            .copies
+            .iter()
+            .chain(&["lib/wine/i386-windows/a.dll", "share/wine/wine.inf"])
+        {
+            let path = wine.join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, format!("older {file}")).unwrap();
+        }
+        wine.join(SHAPES[1].copies[0])
+    }
+
+    #[test]
+    fn every_engine_gets_an_app_with_the_icon() {
+        let setup = Setup::new();
+        let icons = setup.layout.icons(setup.bottle);
+        fs::create_dir_all(&icons).unwrap();
+        fs::write(icons.join(format!("{}.icns", setup.program)), "icns").unwrap();
+        let own = folder(&setup.layout, setup.bottle, setup.program);
+        let others = own.join(OTHERS);
+        let start = |engine: PathBuf| {
+            let link = setup.prepare("Name", engine.to_str().unwrap()).unwrap();
+            show_icon(&setup.layout, setup.bottle, setup.program, None).unwrap();
+            fs::read_link(link).unwrap()
+        };
+        let app = others.join(SHAPES[1].app);
+        assert_eq!(start(older_engine(&setup)), app.join(LOADER));
+        assert!(app.join("Icon\r").exists() && own.join("Icon\r").exists());
+        assert!(app.join("Contents/Resources/Base.lproj/InfoPlist.strings").exists());
+        assert!(others.join("share/wine/wine.inf").exists() && others.join("lib/wine/i386-windows").is_symlink());
+        // The newer one leaves nothing of it.
+        assert_eq!(start(engine(&setup, "1")), others.join(LOADER));
+        assert!(others.join("Icon\r").exists() && !others.join("lib").exists());
     }
 
     #[test]
@@ -392,13 +460,19 @@ mod tests {
         let setup = Setup::new();
         let (old, new) = (engine(&setup, "1"), engine(&setup, "2"));
         let others = folder(&setup.layout, setup.bottle, setup.program).join(OTHERS);
-        let library = others.join("Contents").join(COPIES[1]);
+        let library = others.join(SHAPES[0].copies[1]);
         setup.prepare("Name", old.to_str().unwrap()).unwrap();
         fs::write(&library, "damaged").unwrap();
         setup.prepare("Name", old.to_str().unwrap()).unwrap();
-        assert_eq!(fs::read_to_string(&library).unwrap(), format!("1 {}", COPIES[1]));
+        assert_eq!(
+            fs::read_to_string(&library).unwrap(),
+            format!("1 {}", SHAPES[0].copies[1])
+        );
         setup.prepare("Name", new.to_str().unwrap()).unwrap();
-        assert_eq!(fs::read_to_string(&library).unwrap(), format!("2 {}", COPIES[1]));
+        assert_eq!(
+            fs::read_to_string(&library).unwrap(),
+            format!("2 {}", SHAPES[0].copies[1])
+        );
         let wine = others.join("Contents/SharedSupport/wine/lib/wine");
         assert!(wine.join("only-2").exists() && fs::symlink_metadata(wine.join("only-1")).is_err());
     }

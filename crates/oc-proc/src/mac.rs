@@ -101,6 +101,12 @@ pub fn version() -> String {
     facts().version
 }
 
+/// Can the processor count the smallest numbers as zero without the program's wish, by a switch of its own (Arm calls the
+/// feature AFP)? An M4 has it. `crates/oc-engine/data/engines.toml` says what follows from it.
+pub fn has_afp() -> bool {
+    number(c"hw.optional.arm.FEAT_AFP") == Some(1)
+}
+
 /// Lines for a report: key and value.
 pub fn description() -> Vec<(&'static str, String)> {
     let known = |name| text(name).unwrap_or_else(|| "unknown".into());

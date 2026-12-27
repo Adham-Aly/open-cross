@@ -36,10 +36,9 @@ pub fn game_engine(l: &Layout, b: &BottleFile, p: &ProgramEntry) -> Option<GameE
 /// `given`: the options it gets anyway. `first`: it has never shown a window; later the game has a size of its own.
 /// `screen`: what Windows programs take for the size of the display.
 ///
-/// Not to be asked for a program that was in full screen when it ended last: that is what the person wants, or what the game
-/// insists on.
+/// Not to be asked for a program that keeps full screen ([`StartFile::keeps_full_screen`]).
 pub fn window_options(engine: GameEngine, given: &[String], first: bool, screen: (u32, u32)) -> Vec<String> {
-    if given.iter().any(|option| is_about_the_window(option)) {
+    if has_window_option(given) {
         return Vec::new();
     }
     let fits = |(width, height): &(u32, u32)| width * 100 <= screen.0 * PART && height * 100 <= screen.1 * PART;
@@ -63,6 +62,11 @@ pub fn window_options(engine: GameEngine, given: &[String], first: bool, screen:
         (GameEngine::Godot, _) => options.push("--windowed".into()),
     }
     options
+}
+
+/// Do these start options say how the window is to be?
+pub fn has_window_option(given: &[String]) -> bool {
+    given.iter().any(|option| is_about_the_window(option))
 }
 
 fn is_about_the_window(option: &str) -> bool {

@@ -500,6 +500,7 @@ mod tests {
             failed: Vec::new(),
             declined: Vec::new(),
             full_screen: None,
+            keeps_full_screen: false,
             wrong: Vec::new(),
             chosen_at: 0,
             tried: Vec::new(),

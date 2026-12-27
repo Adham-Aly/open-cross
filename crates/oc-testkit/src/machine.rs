@@ -54,6 +54,8 @@ pub enum Look {
     Drawn,
     /// As large as the screen, and filled without the graphics chip.
     Covering,
+    /// Large, not drawn into, and able to cover the screen later.
+    Windowed,
 }
 
 pub trait Machine {
@@ -72,6 +74,10 @@ pub trait Machine {
     fn window(&self, look: Look) -> Run<()>;
     /// Takes the window off the screen. For Windows a minimised one is still there.
     fn hide_window(&self, _minimised: bool) -> Run<()> {
+        Ok(())
+    }
+    /// Of a window that was `Covering` or `Windowed`: the one or the other from now on.
+    fn cover_screen(&self, _covers: bool) -> Run<()> {
         Ok(())
     }
     /// Does any program of the session have a window that Windows calls visible?

@@ -63,10 +63,10 @@ $(OUT)/tmp/%.ico: icon/make-icon.py
 	@mkdir -p $(@D)
 	@/usr/bin/python3 $< $* $@
 
-$(OUT)/oc-runner.exe: runner/oc-runner.c fixtures/fixtures.rc fixtures/fx-setup.h Makefile
+$(OUT)/oc-runner.exe: runner/oc-runner.c runner/in-session.c runner/in-session.h fixtures/fixtures.rc fixtures/fx-setup.h Makefile
 	@mkdir -p $(OUT)/tmp
 	@$(call RC,x64) -Doc_runner fixtures/fixtures.rc -O coff -o $(OUT)/tmp/oc-runner.res
-	@$(call CC,x64) $(CFLAGS) $< $(OUT)/tmp/oc-runner.res $(LDFLAGS) $(CONSOLE) -o $(OUT)/tmp/oc-runner.exe
+	@$(call CC,x64) $(CFLAGS) $(filter %.c,$^) $(OUT)/tmp/oc-runner.res $(LDFLAGS) $(CONSOLE) -o $(OUT)/tmp/oc-runner.exe
 	@mv -f $(OUT)/tmp/oc-runner.exe $@ && echo "  $(@F)"
 
 # $(1) architecture, $(2) program, $(3) source name, $(4) extra compiler settings, $(5) extra resource settings,
