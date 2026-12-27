@@ -7,10 +7,13 @@ struct DraggedFile: Equatable, Sendable {
     let path: String
     var isFolder = false
 
+    /// Of files that Windows runs, and of discs and parts of programs.
+    static let programEndings: Set = ["exe", "msi", "iso", "bat", "cmd", "dll"]
+
     private var ending: String { URL(filePath: path).pathExtension.lowercased() }
 
     /// Something Windows runs, or a part of a program.
-    var isProgram: Bool { !isFolder && ["exe", "msi", "iso", "bat", "cmd", "dll"].contains(ending) }
+    var isProgram: Bool { !isFolder && Self.programEndings.contains(ending) }
     /// Something to open with a program. An archive can be that too, for a program that opens archives.
     var isDocument: Bool { !isFolder && !isProgram && !supportedTypes().contains(ending) }
 }

@@ -36,7 +36,7 @@ import Testing
             try await interface.press("Delete…")
             try await interface.waitFor("the question") { interface.isShowingSheet }
             try await interface.press("Delete Paint")
-            try await interface.control(Strings.Panel.choose)
+            try await interface.control(Strings.Panel.chooseLabel(.folder))
             #expect(model.library.programs.isEmpty)
             #expect(model.failure == nil)
         }

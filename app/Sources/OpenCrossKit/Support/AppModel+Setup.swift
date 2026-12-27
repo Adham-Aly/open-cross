@@ -71,7 +71,10 @@ extension AppModel {
 
     func showWhatToAdd() { if sheet == nil { sheet = .whatToAdd } }
 
-    func chooseProgramsToAdd() async { add(await choose { await $0.choosePrograms(message: Strings.Model.chooseProgram) } ?? []) }
+    /// Without a kind the panel offers everything that can be added.
+    func chooseProgramsToAdd(_ kind: AddKind? = nil) async {
+        add(await choose { await $0.choosePrograms(kind, message: Strings.Model.chooseProgram(kind)) } ?? [])
+    }
 
     /// Files that were dropped, opened from Finder or chosen. Each gets its sheet, one after another.
     func add(_ files: [String]) {

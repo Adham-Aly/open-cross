@@ -9,6 +9,20 @@ struct SharedFolder: Equatable, Sendable {
     let writable: Bool
 }
 
+/// The ways in which people have a program that they want to add.
+enum AddKind: CaseIterable {
+    case folder, archive, installer
+
+    /// Endings of its files. Every one that the core can add belongs to a kind: discs hold installers, and the rest are archives.
+    var endings: [String] {
+        switch self {
+        case .folder: []
+        case .archive: supportedTypes().filter { !DraggedFile.programEndings.contains($0) }
+        case .installer: supportedTypes().filter { DraggedFile.programEndings.contains($0) }
+        }
+    }
+}
+
 /// What the model asks of the Mac around it. Tests and demo mode use `DemoDesktop`.
 @MainActor protocol Desktop: AnyObject {
     var isActive: Bool { get }
@@ -16,8 +30,8 @@ struct SharedFolder: Equatable, Sendable {
     /// Brings the copy of this app that is already open to the front.
     func activateOtherCopy()
     func quit()
-    /// Files and folders that could hold a Windows program.
-    func choosePrograms(message: String) async -> [String]
+    /// Files and folders that could hold a Windows program, of one kind or of all.
+    func choosePrograms(_ kind: AddKind?, message: String) async -> [String]
     /// Files of every kind and folders.
     func chooseAnything(message: String) async -> [String]
     func chooseFile(message: String) async -> String?
@@ -63,11 +77,12 @@ struct SharedFolder: Equatable, Sendable {
     /// one that closes it.
     func quit() { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
 
-    func choosePrograms(message: String) async -> [String] {
+    func choosePrograms(_ kind: AddKind?, message: String) async -> [String] {
         let panel = openPanel(message: message, prompt: Strings.Model.add)
-        panel.canChooseDirectories = true
+        panel.canChooseFiles = kind != .folder
+        panel.canChooseDirectories = kind == nil || kind == .folder
         panel.allowsMultipleSelection = true
-        panel.allowedContentTypes = supportedTypes().compactMap { UTType(filenameExtension: $0) }
+        panel.allowedContentTypes = (kind?.endings ?? supportedTypes()).compactMap { UTType(filenameExtension: $0) }
         return await panel.begin() == .OK ? panel.urls.map(\.path) : []
     }
 

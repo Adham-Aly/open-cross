@@ -9,9 +9,17 @@ extension Strings {
         static let folderDetail = "This works best"
         static let archive = "An archive"
         static let archiveDetail = ".zip, .7z or .rar"
-        static let installer = "An installer"
+        static let installer = "An installer or executable"
         static let installerDetail = ".exe or .msi"
         static let choose = "Choose…"
+        /// For VoiceOver, which reads the three buttons without the pictures above them.
+        static func chooseLabel(_ kind: AddKind) -> String {
+            switch kind {
+            case .folder: "Choose a folder"
+            case .archive: "Choose an archive"
+            case .installer: "Choose an installer or executable"
+            }
+        }
         static let stays = "Your files stay on this Mac."
         static let wholeFolderDetail = "A program needs the files beside it, so an .exe taken out of its folder does not start."
         static let askDetail = "For a folder or an archive you are asked once which program to run."

@@ -18,12 +18,15 @@
     var folderIsWritable = false
     private(set) var actions: [Action] = []
     private(set) var panels = 0
+    /// What the last panel for programs was to offer.
+    private(set) var kind: AddKind?
 
     func activate() { actions.append(.activate) }
     func activateOtherCopy() { actions.append(.activateOtherCopy) }
     func quit() { actions.append(.quit) }
-    func choosePrograms(message: String) async -> [String] {
+    func choosePrograms(_ kind: AddKind?, message: String) async -> [String] {
         panels += 1
+        self.kind = kind
         await Task.yield()
         return programs
     }

@@ -75,9 +75,13 @@ private struct DropArea: View {
                 kind(.installer, Strings.Panel.installer, Strings.Panel.installerDetail)
             }
             .padding(.top, isLow ? 10 : 18)
-            choose.controlSize(.large).buttonBorderShape(.capsule).padding(.top, isLow ? 10 : 18)
-                // Whoever holds a file has no use for it now.
-                .opacity(isTargeted ? 0.35 : 1)
+            // A row of their own, in the same columns: a title that takes two lines moves none of them.
+            HStack(spacing: 8) {
+                ForEach(AddKind.allCases, id: \.self) { choose($0).frame(maxWidth: .infinity) }
+            }
+            .controlSize(.large).buttonBorderShape(.capsule).padding(.top, isLow ? 10 : 18)
+            // Whoever holds a file has no use for them now.
+            .opacity(isTargeted ? 0.35 : 1)
             Text(Strings.Panel.stays).font(.callout).foregroundStyle(.quiet).padding(.top, isLow ? 4 : 8)
         }
         .padding(.vertical, isLow ? 14 : 24).padding(.horizontal, 16)
@@ -94,20 +98,23 @@ private struct DropArea: View {
         .animation(.smooth(duration: 0.25), value: isTargeted)
     }
 
-    private func kind(_ kind: AddPicture.Kind, _ title: String, _ detail: String) -> some View {
+    private func kind(_ kind: AddKind, _ title: String, _ detail: String) -> some View {
         VStack(spacing: 0) {
             AddPicture(kind: kind, size: isLow ? 56 : 92)
-            Text(title).font(.headline).padding(.top, 8)
-            Text(detail).font(.callout).foregroundStyle(.quiet)
+            Text(title).font(.headline).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+            Text(detail).font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         }
+        .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder private var choose: some View {
-        let button = AsyncButton(Strings.Panel.choose) { await model.chooseProgramsToAdd() }
+    @ViewBuilder private func choose(_ kind: AddKind) -> some View {
+        let button = AsyncButton(Strings.Panel.choose) { await model.chooseProgramsToAdd(kind) }
+            .accessibilityLabel(Strings.Panel.chooseLabel(kind))
         if isMain {
-            button.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+            // Return can press only one of them: the folder, which works best.
+            button.buttonStyle(.borderedProminent).keyboardShortcut(kind == .folder ? .defaultAction : nil)
         } else {
             button.buttonStyle(.bordered)
         }

@@ -2,10 +2,8 @@ import SwiftUI
 
 /// What can be added, drawn as one knows it from Finder. The system's own pictures are no use here: other apps replace them.
 struct AddPicture: View {
-    enum Kind { case folder, archive, installer }
-
     @Environment(\.colorScheme) private var scheme
-    let kind: Kind
+    let kind: AddKind
     let size: CGFloat
 
     var body: some View {

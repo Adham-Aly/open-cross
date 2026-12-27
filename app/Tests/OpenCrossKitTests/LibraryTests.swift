@@ -92,6 +92,11 @@ import UniformTypeIdentifiers
         }
     }
 
+    @Test func everyFileThatCanBeAddedBelongsToOneButton() {
+        #expect(AddKind.allCases.flatMap(\.endings).sorted() == supportedTypes().sorted())
+        #expect(AddKind.archive.endings.contains("zip") && AddKind.installer.endings.contains("iso"))
+    }
+
     @Test func foldersAreRecognised() throws {
         #expect(try #require(DraggedFile(URL(filePath: "/usr"))).isFolder)
         #expect(try !#require(DraggedFile(URL(filePath: "/usr/bin/true"))).isFolder)

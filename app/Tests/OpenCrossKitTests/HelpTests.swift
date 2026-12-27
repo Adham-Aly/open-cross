@@ -80,10 +80,13 @@ import Testing
     @Test func thePicturesTakeWhatTheyShow() async throws {
         let fixture = await Fixture()
         let interface = Interface(fixture.model)
-        fixture.model.showWhatToAdd()
-        try await interface.press(Strings.Panel.choose)
-        await eventually { if case .add? = fixture.model.sheet { true } else { false } }
-        fixture.model.sheet = nil
+        for kind in AddKind.allCases {
+            fixture.model.showWhatToAdd()
+            try await interface.press(Strings.Panel.chooseLabel(kind))
+            await eventually { if case .add? = fixture.model.sheet { true } else { false } }
+            #expect(fixture.desktop.kind == kind)
+            fixture.model.sheet = nil
+        }
 
         fixture.model.showWhatToAdd()
         try await interface.waitFor("the pictures") { interface.isShowingSheet && interface.words.contains(Strings.Panel.folder) }
@@ -95,7 +98,7 @@ import Testing
         let first = Library(engine: Demo.noEngine, programs: [], jobs: [])
         for library in [first, Demo.library([])] {
             let interface = Interface(await Fixture(library).model)
-            _ = try await interface.control(Strings.Panel.choose)
+            for kind in AddKind.allCases { _ = try await interface.control(Strings.Panel.chooseLabel(kind)) }
             for words in [Strings.Panel.folder, Strings.Panel.archive, Strings.Panel.installer] { #expect(interface.words.contains(words)) }
             _ = try await interface.control(library == first ? Strings.Shell.getStarted : Strings.Common.addSteam)
         }
