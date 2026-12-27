@@ -6,5 +6,5 @@ enum Brand {
     static let supportFolder = "OpenCross"
     static let filesFolder = "OpenCross"
     static let launchersFolder = "OpenCross Apps"
-    static let version = "0.1.1"
+    static let version = "0.1.2"
 }

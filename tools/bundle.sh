@@ -1,7 +1,9 @@
 #!/bin/bash
 # tools/bundle.sh [--debug]   Build the app into dist/, signed ad hoc, and the .zip for another Mac.
 # It takes its own slots: do not run it through tools/slot.sh. OC_DIST=<folder in the workspace> puts them there instead.
+# OC_SIGN_AS=<hash of a certificate in the keychain> signs with that one. tools/release/make.sh sets it, for the notary.
 set -euo pipefail
+real_home=${OC_REAL_HOME:-$HOME}        # tools/env.sh gives us another one; the keychain is in this
 root=$(cd "$(dirname "$0")/.." && pwd)
 . "$root/tools/env.sh" "${OC_WP:-bundle}"
 cd "$root"
@@ -10,7 +12,7 @@ config=release
 case "${1:-}" in
   "") ;;
   --debug) config=debug ;;
-  *) sed -n '2,3s/^# //p' "$0" >&2; exit 64 ;;
+  *) sed -n '2,4s/^# //p' "$0" >&2; exit 64 ;;
 esac
 step() { echo "== $*"; }
 fail() { echo "bundle: $*" >&2; exit 1; }
@@ -66,6 +68,13 @@ cp app/Resources/AppIcon.icns "$app/Contents/Resources/"
 /usr/bin/python3 tools/bundle/acknowledgements.py "$app/Contents/Resources/Acknowledgements.txt" oc-ffi "${programs[@]}"
 
 step "Signature"
+sign() {
+  if [ -n "${OC_SIGN_AS:-}" ]; then
+    env -u CFFIXED_USER_HOME HOME="$real_home" codesign -f -s "$OC_SIGN_AS" --timestamp -o runtime "$@"
+  else
+    codesign -f -s - -o runtime "$@"
+  fi
+}
 main="$app/Contents/MacOS/$name"
 codesign --remove-signature "$main"     # it would no longer fit after the next steps
 otool -l "$main" | awk '/LC_RPATH/ { found = 1 } found && $1 == "path" { print $2; found = 0 }' | while read -r path; do
@@ -74,9 +83,9 @@ done
 [ "$config" = debug ] || strip -rSTx "$main" "$bin/opencross-helper" "$bin/opencross-launcher"
 xattr -cr "$app"
 for program in "${programs[@]}"; do
-  codesign -f -s - -o runtime -i "$bundle_id.${program#opencross-}" "$bin/$program"
+  sign -i "$bundle_id.${program#opencross-}" "$bin/$program"
 done
-codesign -f -s - -o runtime --entitlements app/Resources/App.entitlements "$app"
+sign --entitlements app/Resources/App.entitlements "$app"
 
 step "Checks"
 for file in "$main" "$bin/opencross-helper" "$bin/opencross-launcher"; do

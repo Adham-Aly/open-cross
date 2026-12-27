@@ -96,8 +96,8 @@ struct UpdateFiles: Sendable {
         return new
     }
 
-    /// Really this app, in the version that was promised, whole, and made for this Mac. Who has signed it does not matter: a later
-    /// version may be signed with a Developer ID.
+    /// Really this app, in the version that was promised, whole, and made for this Mac. Who has signed it is not
+    /// checked: a release has a Developer ID, and what developers build is signed ad hoc.
     func check(_ new: URL, version: String, macOS: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion) throws(UpdateFault) {
         let kind = try? new.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         guard kind?.isDirectory == true, kind?.isSymbolicLink == false,
