@@ -223,7 +223,7 @@ private let nothing = Library(engine: Demo.noEngine, programs: [], jobs: [])
 
     @Test func anInstallerBecomesAProgram() async throws {
         let fixture = await Fixture()
-        await fixture.model.chooseProgramsToAdd()
+        await fixture.model.chooseProgramsToAdd(.installer)
         let offer = try #require(await offer(fixture.model))
         #expect(offer.action == .install)
         await fixture.model.accept(offer, bottle: nil, showInstaller: true)

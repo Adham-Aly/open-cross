@@ -132,10 +132,10 @@ import Testing
         }
     }
 
-    @Test func returnChoosesAnotherFile() async throws {
+    @Test func returnOffersToAddSomethingElse() async throws {
         let fixture = await Fixture()
         try await press(.enter, in: .unreadable(file: "/d/a.jpg", Demo.notAWindowsFile), of: fixture)
-        await eventually { fixture.core.calls.last == "inspect /Users/you/Downloads/Paint Setup.exe" }
+        await eventually { fixture.model.sheet == .whatToAdd }
     }
 
     @Test func tryingAgainReadsTheFileAgain() async throws {

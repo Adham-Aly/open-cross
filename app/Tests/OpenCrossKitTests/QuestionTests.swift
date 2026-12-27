@@ -118,8 +118,8 @@ import Testing
 
     @Test func aPanelIsOpenOnce() async throws {
         let fixture = await Fixture()
-        async let first: Void = fixture.model.chooseProgramsToAdd()
-        async let second: Void = fixture.model.chooseProgramsToAdd()
+        async let first: Void = fixture.model.chooseProgramsToAdd(.folder)
+        async let second: Void = fixture.model.chooseProgramsToAdd(.folder)
         _ = await (first, second)
         #expect(fixture.desktop.panels == 1)
     }

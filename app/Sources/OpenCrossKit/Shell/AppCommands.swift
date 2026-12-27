@@ -66,7 +66,7 @@ private struct AddItems: View {
 
     var body: some View {
         let state = MenuState(model: model, window: nil)
-        Button(Strings.Shell.addProgram) { add { await model.chooseProgramsToAdd() } }
+        Button(Strings.Shell.addProgram) { add { model.showWhatToAdd() } }
             .keyboardShortcut("o").disabled(!state.canAdd)
         Button(Strings.Common.addSteam) { add { await model.addSteam() } }.disabled(!state.canAddSteam)
     }

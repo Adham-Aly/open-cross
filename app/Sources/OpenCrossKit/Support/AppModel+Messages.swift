@@ -106,7 +106,7 @@ extension AppModel {
         case .chooseFile:
             // Nothing can be made of it, so another one takes its place.
             await dismiss(job)
-            await chooseProgramsToAdd()
+            showWhatToAdd()
         case .tryFix, .addFolder, .openCopy, .stop, .updateMac, .keepWaiting, .openAgain: break
         }
     }

@@ -11,10 +11,10 @@ struct LibraryPage: View {
         HomeGrid()
             .modifier(NoteAtFoot())
             .toolbar {
-                // No menu: the most frequent case costs one click.
-                Button(Strings.Shell.add, systemImage: "plus") { Task { await model.chooseProgramsToAdd() } }
+                Menu(Strings.Shell.add, systemImage: "plus") { AddChoices(model: model) }
+                    .menuStyle(.button).menuIndicator(.hidden)
                     .modifier(ProminentInToolbar(hasTitle: !isNarrow))
-                    .help(Strings.Shell.addProgram)
+                    .help(Strings.Home.addTitle)
             }
             .modifier(LibrarySearch())
             .onGeometryChange(for: Bool.self) { $0.size.width < 380 } action: { isNarrow = $0 }

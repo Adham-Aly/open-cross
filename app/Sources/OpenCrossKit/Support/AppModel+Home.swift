@@ -71,7 +71,7 @@ extension AppModel {
         } else if let job = job(target) {
             await press(.job(job))
         } else if target == HomeTarget.add {
-            await chooseProgramsToAdd()
+            showWhatToAdd()
         } else if let card = cards.first(where: { HomeTarget.fewer(of: $0.id) == target }) {
             fold(card)
         }

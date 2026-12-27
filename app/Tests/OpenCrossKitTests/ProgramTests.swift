@@ -47,7 +47,7 @@ import Testing
         #expect(model.selection == "7zip")
         #expect(fixture.core.calls.last == "openProgram 7zip")
         await model.press(HomeTarget.add)
-        await eventually { fixture.core.calls.last?.hasPrefix("inspect") == true }
+        #expect(model.sheet == .whatToAdd)
     }
 
     @Test func typingFindsAProgram() async {

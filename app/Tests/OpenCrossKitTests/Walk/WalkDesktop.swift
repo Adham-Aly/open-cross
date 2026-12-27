@@ -30,7 +30,7 @@ import Foundation
         return await withCheckedContinuation { waiting = $0 }
     }
 
-    func choosePrograms(_ kind: AddKind?, message: String) async -> [String] { await ask(message) }
+    func choosePrograms(_ kind: AddKind, message: String) async -> [String] { await ask(message) }
     func chooseAnything(message: String) async -> [String] { await ask(message) }
     func chooseFile(message: String) async -> String? { await ask(message).first }
     func chooseFileOrFolder(message: String) async -> String? { await ask(message).first }

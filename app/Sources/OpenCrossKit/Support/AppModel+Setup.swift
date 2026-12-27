@@ -69,10 +69,10 @@ extension AppModel {
 
     var canAdd: Bool { phase == .ready && library.isEngineReady && !isTranslocated && !isLeaving }
 
-    func showWhatToAdd() { if sheet == nil { sheet = .whatToAdd } }
+    /// The choices as a sheet, for keys, the menu bar and messages, which have no menu to open. Not beside a file panel.
+    func showWhatToAdd() { if sheet == nil, !isChoosing { sheet = .whatToAdd } }
 
-    /// Without a kind the panel offers everything that can be added.
-    func chooseProgramsToAdd(_ kind: AddKind? = nil) async {
+    func chooseProgramsToAdd(_ kind: AddKind) async {
         add(await choose { await $0.choosePrograms(kind, message: Strings.Model.chooseProgram(kind)) } ?? [])
     }
 
@@ -158,10 +158,7 @@ extension AppModel {
     }
 
     /// The answer to a file that cannot be used: another one.
-    func chooseInstead() async {
-        sheet = nil
-        await chooseProgramsToAdd()
-    }
+    func chooseInstead() { sheet = .whatToAdd }
 
     /// The answer to "… is not complete": the file, or what has everything.
     func chooseMissing(for offer: Offer) async {

@@ -57,10 +57,8 @@ enum Strings {
 
     /// Words the model itself needs: panels, notifications and announcements.
     enum Model {
-        /// Nil: whatever can be added.
-        static func chooseProgram(_ kind: AddKind?) -> String {
+        static func chooseProgram(_ kind: AddKind) -> String {
             switch kind {
-            case nil: "Choose a Windows program, installer, disc image, archive or folder."
             case .folder: "Choose the whole folder of a Windows program."
             case .archive: "Choose an archive with a Windows program in it."
             case .installer: "Choose a Windows program, installer or disc image."

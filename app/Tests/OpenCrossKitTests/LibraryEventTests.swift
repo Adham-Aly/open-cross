@@ -59,11 +59,11 @@ import Testing
         #expect(page.model.showsDetails)
     }
 
-    @Test func returnOnTheLastCardAddsAProgram() async throws {
+    @Test func returnOnTheLastCardOffersWhatCanBeAdded() async throws {
         let page = await Page()
         page.model.selection = HomeTarget.add
         try await page.press(.carriageReturn)
-        await eventually { page.core.calls.last?.hasPrefix("inspect") == true }
+        await eventually { page.model.sheet == .whatToAdd }
     }
 
     @Test func whatASearchHidesDoesNotOpen() async throws {

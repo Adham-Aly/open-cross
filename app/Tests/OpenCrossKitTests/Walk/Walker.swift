@@ -229,8 +229,13 @@ import Testing
         guard CGRect(origin: .zero, size: size(of: window)).contains(place) else {
             throw TestingError(description: "that place is outside the window: scroll or make it visible first")
         }
-        if AccessibilityTree(window).elements.contains(where: { [.popUpButton, .menuButton].contains($0.role) && frame(of: $0)?.contains(place) == true }) {
-            throw TestingError(description: "a menu cannot be shown here: use menu on its card, and pick")
+        // The card for adding is a menu with other buttons on it: what is smaller lies on top.
+        let controls: [AccessibilityTree.Element] = AccessibilityTree(window).elements.filter {
+            [.button, .link, .popUpButton, .menuButton].contains($0.role) && frame(of: $0)?.contains(place) == true
+        }
+        func area(_ element: AccessibilityTree.Element) -> CGFloat { frame(of: element).map { $0.width * $0.height } ?? .infinity }
+        if let hit = controls.min(by: { area($0) < area($1) }), [.popUpButton, .menuButton].contains(hit.role) {
+            throw TestingError(description: "a menu cannot be shown here: use pick, or menu on its card")
         }
         // The first click into a window that is not in front never deletes anything: macOS takes it as the one that brings it there.
         // For a person it is in front, so one into a corner with nothing in it goes ahead.

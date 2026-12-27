@@ -97,7 +97,7 @@ struct UnreadableSheet: View {
                 Button(Strings.title(of: .retry)) { model.readAgain(file) }.keyboardShortcut(.defaultAction)
             } else if message.actions.contains(.chooseFile) {
                 Button(Strings.Common.cancel, role: .cancel) { model.sheet = nil }.keyboardShortcut(.cancelAction)
-                Button(Strings.title(of: .chooseFile)) { Task { await model.chooseInstead() } }.keyboardShortcut(.defaultAction)
+                Button(Strings.title(of: .chooseFile)) { model.chooseInstead() }.keyboardShortcut(.defaultAction)
             } else {
                 ClosingDefaultButton(title: Strings.Common.ok) { model.sheet = nil }
             }

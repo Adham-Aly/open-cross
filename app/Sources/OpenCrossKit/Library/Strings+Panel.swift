@@ -20,6 +20,13 @@ extension Strings {
             case .installer: "Choose an installer or executable"
             }
         }
+        static func menuItem(_ kind: AddKind) -> String {
+            switch kind {
+            case .folder: "Folder…"
+            case .archive: "Archive…"
+            case .installer: "Installer or Executable…"
+            }
+        }
         static let stays = "Your files stay on this Mac."
         static let wholeFolderDetail = "A program needs the files beside it, so an .exe taken out of its folder does not start."
         static let askDetail = "For a folder or an archive you are asked once which program to run."

@@ -6,7 +6,7 @@ extension Strings {
     enum Home {
         static let addTitle = "Add a Program"
         static let addDetail = "Drop a game or app here"
-        static let addHint = "Opens a file. You can also drop one on this window."
+        static let addHint = "Offers a folder, an archive, and an installer or executable. You can also drop one on this window."
 
         static func copied(_ name: String) -> String { "\(name) was copied into \(Brand.name). You can delete the original." }
 

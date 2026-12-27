@@ -30,8 +30,8 @@ enum AddKind: CaseIterable {
     /// Brings the copy of this app that is already open to the front.
     func activateOtherCopy()
     func quit()
-    /// Files and folders that could hold a Windows program, of one kind or of all.
-    func choosePrograms(_ kind: AddKind?, message: String) async -> [String]
+    /// Files or folders of this kind that could hold a Windows program.
+    func choosePrograms(_ kind: AddKind, message: String) async -> [String]
     /// Files of every kind and folders.
     func chooseAnything(message: String) async -> [String]
     func chooseFile(message: String) async -> String?
@@ -77,12 +77,12 @@ enum AddKind: CaseIterable {
     /// one that closes it.
     func quit() { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
 
-    func choosePrograms(_ kind: AddKind?, message: String) async -> [String] {
+    func choosePrograms(_ kind: AddKind, message: String) async -> [String] {
         let panel = openPanel(message: message, prompt: Strings.Model.add)
         panel.canChooseFiles = kind != .folder
-        panel.canChooseDirectories = kind == nil || kind == .folder
+        panel.canChooseDirectories = kind == .folder
         panel.allowsMultipleSelection = true
-        panel.allowedContentTypes = (kind?.endings ?? supportedTypes()).compactMap { UTType(filenameExtension: $0) }
+        panel.allowedContentTypes = kind.endings.compactMap { UTType(filenameExtension: $0) }
         return await panel.begin() == .OK ? panel.urls.map(\.path) : []
     }
 
