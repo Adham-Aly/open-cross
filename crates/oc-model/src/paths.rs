@@ -140,6 +140,10 @@ impl Layout {
     pub fn work(&self, id: JobId) -> PathBuf {
         self.support.join("work").join(id.to_string())
     }
+    /// Logs as the person sees them. At the next start they are gone.
+    pub fn shown_logs(&self) -> PathBuf {
+        self.support.join("work/shown")
+    }
     pub fn own_logs(&self) -> PathBuf {
         self.support.join("logs")
     }

@@ -1,7 +1,7 @@
 //! The session of a tree: Wine's server and every process that belongs to it.
 
 use crate::{
-    Mach9, STOP_LIMIT, io_error,
+    Mach9, SAVE_LIMIT, io_error,
     links::{self, Font},
     paths,
     plan::Place,
@@ -10,6 +10,7 @@ use crate::{
 use oc_bottles::safe_fs;
 use oc_model::*;
 use std::{
+    collections::BTreeSet,
     fs,
     io::{self, Write},
     os::unix::fs::MetadataExt,
@@ -21,6 +22,9 @@ use std::{
 /// What `EngineProcess::image` says for the server.
 const SERVER: &str = "wineserver";
 const PAUSE: Duration = Duration::from_millis(50);
+/// A server that still lives so long after it was asked to go is left alone by ending its programs: then it saves and goes by
+/// itself. Those would end with it anyway.
+const ALONE_AFTER: Duration = Duration::from_secs(5);
 /// How long killed processes may take to disappear.
 const KILL_LIMIT: Duration = Duration::from_secs(5);
 /// One `reg` command, the first of which also starts Wine.
@@ -71,36 +75,41 @@ impl Mach9 {
             return Ok(true);
         };
         self.ask_to_go(tree, &lock, limit)?;
-        // It lets go of the lock as the last thing it does, and can be there for a moment longer.
-        let has_gone = matches!(oc_proc::lock_holder(&lock), Ok(None));
-        let was_killed = self.kill_the_rest(tree, &lock)?;
-        Ok(has_gone || !was_killed)
+        Ok(!self.kill_the_rest(tree, &lock)?)
     }
 
     /// Waits until the server has gone, or for so long.
     fn ask_to_go(&self, tree: &Path, lock: &Path, limit: Duration) -> Result<()> {
-        // Programs can write beside the lock and break it. That must not save them from being killed below.
-        let held = || {
-            oc_proc::lock_holder(lock).map(|pid| pid.is_some()).unwrap_or_else(|e| {
+        let begun = Instant::now();
+        let alone_after = ALONE_AFTER.min(limit / 3);
+        let mut asked = BTreeSet::new();
+        loop {
+            // Programs can write beside the lock, break it or remove it. So the server itself counts as well.
+            let is_held = oc_proc::lock_holder(lock).unwrap_or_else(|e| {
                 tracing::warn!(error = %e, "the server's lock cannot be read");
-                false
-            })
-        };
-        let end = Instant::now() + limit;
-        let mut asked = false;
-        while held() && Instant::now() < end {
-            if !asked {
-                let processes = oc_proc::processes_of(&self.engines(), tree)?;
-                for server in processes.iter().filter(|p| p.image == SERVER) {
+                None
+            });
+            let processes = oc_proc::processes_of(&self.engines(), tree)?;
+            let (servers, programs): (Vec<_>, Vec<_>) = processes.iter().partition(|p| p.image == SERVER);
+            let waited = begun.elapsed();
+            if (servers.is_empty() && is_held.is_none()) || waited >= limit {
+                return Ok(());
+            }
+            for server in servers {
+                if asked.insert(server.pid) {
                     oc_proc::kill(server, libc::SIGTERM)?;
                     // One that was halted would not hear it.
                     oc_proc::kill(server, libc::SIGCONT)?;
-                    asked = true;
+                }
+            }
+            if waited >= alone_after {
+                for program in programs {
+                    tracing::warn!(pid = program.pid, image = %program.image, "the server does not go; ending its programs");
+                    oc_proc::kill(program, libc::SIGKILL)?;
                 }
             }
             thread::sleep(PAUSE);
         }
-        Ok(())
     }
 
     /// Returns whether the server was among them.
@@ -130,8 +139,8 @@ impl Mach9 {
     }
 
     /// For what is only worth keeping when the registry was saved.
-    pub(crate) fn stop_saved(&self, tree: &Path, limit: Duration) -> Result<()> {
-        match self.stop(tree, limit)? {
+    pub(crate) fn stop_saved(&self, tree: &Path) -> Result<()> {
+        match self.stop(tree, SAVE_LIMIT)? {
             true => Ok(()),
             false => Err(OcError::new(
                 Code::Internal,
@@ -203,7 +212,7 @@ impl Mach9 {
         let command = [r"C:\windows\system32\wineboot.exe", "-i"].map(str::to_owned).into();
         let plan = self.plan(&hidden, command, place.tree.join("drive_c"))?;
         let done = self.expect(&plan, 0, Duration::from_secs(600), &CancelToken::default());
-        let stopped = self.stop_saved(&place.tree, STOP_LIMIT);
+        let stopped = self.stop_saved(&place.tree);
         done.and(stopped)?;
         safe_fs::remove(&begun)
     }
@@ -227,14 +236,14 @@ impl Mach9 {
         registry::remove_damaged(&place.tree)?;
         if !missing.is_empty() {
             let written = self.set_values(place, &missing, c);
-            self.stop_saved(&place.tree, STOP_LIMIT)?;
+            self.stop_saved(&place.tree)?;
             written?;
         }
         // Only now: Wine notes the fonts of a new tree when the first program starts in it.
         let lost = registry::lost_fonts(&place.tree)?;
         if !lost.is_empty() {
             let written = self.set_fonts(place, &lost, c);
-            self.stop_saved(&place.tree, STOP_LIMIT)?;
+            self.stop_saved(&place.tree)?;
             written?;
             let left = registry::lost_fonts(&place.tree)?;
             if !left.is_empty() {

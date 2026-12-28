@@ -7,7 +7,7 @@ use std::{
     fmt::Write as _,
     fs::File,
     io::{self, Read, Seek, SeekFrom},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 /// Our own lines and the start of the program are at the beginning of a log, the failure is at its end.
@@ -16,26 +16,41 @@ const TAIL: u64 = 3 << 20;
 /// Lines of trouble kept from the beginning and from the end.
 const FIRST: usize = 40;
 const LAST: usize = 80;
+/// How the engine begins a line about one of its choices for a program.
+const CHOICE: &str = "compatdb:   ";
+
+/// What the caller of `report` has found out besides.
+#[derive(Debug, Default)]
+pub struct About<'a> {
+    /// Key and value: the Mac's macOS, model and processor, and why the program could not start.
+    pub facts: &'a [(&'a str, String)],
+    /// From `attempts`.
+    pub tried: &'a [Attempt],
+    /// What its own file says about it.
+    pub version: &'a str,
+    /// The DLLs of its own that it loads.
+    pub own_files: &'a [String],
+    /// What it asks for and nobody has, each with who asks.
+    pub lacks: &'a [String],
+    /// Logs of the installs in its Windows, the oldest first.
+    pub installs: &'a [PathBuf],
+}
 
 /// What a person can paste into a message to someone who helps. It holds no values of environment variables, no arguments
-/// and no names of the person or the Mac. `facts`: what the caller knows, key and value: the Mac's macOS, model and processor,
-/// and why the program could not start. `tried`: from `attempts`.
-pub fn report(
-    b: &BottleFile,
-    p: &ProgramEntry,
-    s: Option<&SessionFile>,
-    log: &Path,
-    facts: &[(&str, String)],
-    tried: &[Attempt],
-) -> String {
+/// and no names of the person or the Mac.
+pub fn report(b: &BottleFile, p: &ProgramEntry, s: Option<&SessionFile>, log: &Path, about: &About<'_>) -> String {
+    let tried = about.tried;
     let cleaner = Cleaner::new(log);
     let mut out = String::new();
     let mut line = |key: &str, value: String| {
         let _ = writeln!(out, "{key}: {}", cleaner.clean(&value));
     };
     line("Report from", format!("{} {}", brand::NAME, env!("CARGO_PKG_VERSION")));
-    facts.iter().for_each(|(key, value)| line(key, value.clone()));
+    about.facts.iter().for_each(|(key, value)| line(key, value.clone()));
     line("Program", p.name.clone());
+    if !about.version.is_empty() {
+        line("Version", about.version.to_owned());
+    }
     let (target, image) = match &p.target {
         Target::Windows { path } => (path.clone(), path.rsplit(['\\', '/']).next()),
         Target::SteamGame { app_id } => (format!("Steam game {app_id}"), None),
@@ -57,6 +72,12 @@ pub fn report(
     line("Settings", settings(b, p));
     line("Components", list(b.runtimes.keys()));
     line(
+        "Added",
+        list(b.additions.iter().filter(|a| a.gone_in.is_none()).map(|a| &a.name)),
+    );
+    line("Own DLLs", list(about.own_files));
+    line("Lacks", list(about.lacks));
+    line(
         "Fixes tried",
         if tried.is_empty() {
             "none".into()
@@ -68,6 +89,19 @@ pub fn report(
     line("Outcome", s.map_or_else(|| "not started yet".into(), outcome));
     if let Some(why) = s.and_then(|s| s.start.failure.as_ref()) {
         line("Failure", failure(why));
+    }
+    // The messages of a program that went well are nobody's business.
+    let went_badly =
+        |s: &&SessionFile| s.start.failure.is_some() || matches!(s.outcome, Outcome::Crashed | Outcome::NoWindow);
+    if let Some(s) = s.filter(went_badly) {
+        let said = s.start.failure.as_ref().and_then(|why| why.said.clone());
+        if let Some(said) = said.or_else(|| crate::start::said(&[log])) {
+            line("Its last message", said);
+        }
+    }
+    let installs: Vec<String> = about.installs.iter().flat_map(|log| install(log, &cleaner)).collect();
+    if !installs.is_empty() {
+        section(&mut out, "Installs", installs);
     }
     match log_excerpt(log, image) {
         Ok(excerpt) => out + &excerpt,
@@ -263,8 +297,64 @@ fn excerpt(text: &str, image: Option<&str>, cleaner: &Cleaner) -> String {
     if let Some(image) = image {
         section(&mut out, "Engine's choices", choices(text, image, cleaner));
     }
+    let crash = crash(text, cleaner);
+    if !crash.is_empty() {
+        section(&mut out, "Crash", crash);
+    }
     section(&mut out, "Trouble", trouble(text, cleaner));
     out
+}
+
+/// What the engine's debugger writes about the first program that broke down: who had called whom, and which DLLs were loaded.
+/// Those of the program come first, because the others are the same everywhere.
+fn crash(text: &str, cleaner: &Cleaner) -> Vec<String> {
+    const CALLS: usize = 24;
+    let mut lines = text.lines().skip_while(|l| !l.starts_with("Unhandled exception: "));
+    let about: Vec<&str> = lines
+        .by_ref()
+        .take_while(|l| !l.starts_with("System information:"))
+        .collect();
+    let part = |title: &'static str| about.iter().skip_while(move |l| **l != title).skip(1);
+    let calls = part("Backtrace:").map_while(|l| crate::start::call(l)).take(CALLS);
+    let calls: Vec<String> = calls.map(|(module, at)| format!("{module}{at}")).collect();
+    // `PE        410000-  425000       Dwarf-4         x87-x86`. The engine's own say `PE-Wine`.
+    let modules = part("Modules:").take_while(|l| !l.starts_with("Threads:"));
+    let (mut own, mut engines) = (Vec::new(), Vec::new());
+    for line in modules {
+        let (kind, name) = (line.split(' ').next(), line.split_whitespace().next_back());
+        match (kind, name) {
+            (Some("PE"), Some(name)) => own.push(name),
+            (Some("PE-Wine"), Some(name)) => engines.push(name),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for (title, names) in [
+        (
+            "Calls, the last first",
+            &calls.iter().map(String::as_str).collect::<Vec<_>>(),
+        ),
+        ("Its DLLs and Microsoft's", &own),
+        ("The engine's DLLs", &engines),
+    ] {
+        // Lines stay short enough for `Cleaner`.
+        for (i, some) in names.chunks(12).enumerate() {
+            let title = if i == 0 { title } else { "  and" };
+            out.push(cleaner.clean(&format!("{title}: {}", some.join(", "))));
+        }
+    }
+    out
+}
+
+/// What was installed and how that went, from the log of a job. Of its source only the name.
+fn install(log: &Path, cleaner: &Cleaner) -> Vec<String> {
+    let Ok(text) = read(log) else { return Vec::new() };
+    let title = text.lines().next().unwrap_or_default();
+    let title = title.rsplit_once(" from ").map_or(title.to_owned(), |(title, source)| {
+        format!("{title} from {}", source.rsplit('/').next().unwrap_or_default())
+    });
+    let steps = steps(&text, cleaner).into_iter().map(|step| format!("  {step}"));
+    [cleaner.clean(&title)].into_iter().chain(steps).collect()
 }
 
 /// The same for something being installed. `facts` as in `report`, with the job and how it ended.
@@ -290,9 +380,25 @@ fn job_log_excerpt(log: &Path) -> io::Result<String> {
 
 /// The lines that `oc-install` writes between what the commands print.
 fn steps(text: &str, cleaner: &Cleaner) -> Vec<String> {
-    const STARTS: [&str; 4] = ["> ", "ended: ", "Windows error ", "the runner ended early, "];
+    const STARTS: [&str; 5] = [
+        "> ",
+        "ended: ",
+        "Windows error ",
+        "the runner ended early, ",
+        "failed: ",
+    ];
+    // How a part of it failed, such as one of several set-up files, behind its name.
+    const FAILED: [&str; 5] = [
+        " was not added: ",
+        ": InstallerFailed: ",
+        ": InstallerCancelled: ",
+        "InstallNotSaved: ",
+        " was not enough",
+    ];
     text.lines()
-        .filter(|l| STARTS.iter().any(|s| l.starts_with(s)) || *l == "cancelled" || l.contains(" was not added: "))
+        .filter(|l| {
+            STARTS.iter().any(|s| l.starts_with(s)) || *l == "cancelled" || FAILED.iter().any(|f| l.contains(f))
+        })
         .take(LAST)
         .map(|l| cleaner.clean(l))
         .collect()
@@ -348,14 +454,40 @@ pub(crate) fn read(log: &Path) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-/// The lines starting with `# ` before the engine's first line. Arguments stay out, and so does what follows the first
-/// environment variable of a rule: both may hold passwords.
+/// The whole log of a program, of a job or of the app itself, fit to be handed on. It is cleaned like `report`, only that
+/// nothing else is left out.
+pub fn clean_log(log: &Path) -> io::Result<String> {
+    const LIMIT: u64 = 32 << 20;
+    let mut bytes = Vec::new();
+    File::open(log)?.take(LIMIT).read_to_end(&mut bytes)?;
+    bytes.retain(|b| *b != 0);
+    let cleaner = Cleaner::new(log);
+    let mut out = String::new();
+    for line in String::from_utf8_lossy(&bytes).lines().filter_map(without_values) {
+        out.push_str(&cleaner.clean_long(line));
+        out.push('\n');
+    }
+    Ok(out)
+}
+
+/// A line of ours or of the engine's choices without the values that may hold passwords: arguments, and what follows the
+/// first environment variable of a rule.
+fn without_values(line: &str) -> Option<&str> {
+    if let Some(own) = line.strip_prefix("# ") {
+        let end = own.find("env=").map_or(line.len(), |at| "# ".len() + at);
+        return (!own.starts_with("Arguments:")).then_some(&line[..end]);
+    }
+    let of_a_choice = |l: &str| l.starts_with("env ") || l.starts_with("arguments ");
+    (!line.strip_prefix(CHOICE).is_some_and(of_a_choice)).then_some(line)
+}
+
+/// The lines starting with `# ` before the engine's first line.
 fn own_lines(text: &str, cleaner: &Cleaner) -> Vec<String> {
     text.lines()
-        .map_while(|l| l.strip_prefix("# "))
-        .filter(|l| !l.starts_with("Arguments:"))
+        .take_while(|l| l.starts_with("# "))
+        .filter_map(without_values)
         .take(LAST)
-        .map(|l| cleaner.clean(l.split_once("env=").map_or(l, |(before, _)| before)))
+        .map(|l| cleaner.clean(&l["# ".len()..]))
         .collect()
 }
 
@@ -371,8 +503,9 @@ fn choices(text: &str, image: &str, cleaner: &Cleaner) -> Vec<String> {
         return vec![];
     };
     let own = lines
-        .map_while(|l| l.strip_prefix("compatdb:   "))
-        .filter(|l| !l.starts_with("env ") && !l.starts_with("arguments ") && !l.contains(" = unset"));
+        .take_while(|l| l.starts_with(CHOICE))
+        .filter_map(without_values)
+        .filter_map(|l| l.strip_prefix(CHOICE).filter(|l| !l.contains(" = unset")));
     std::iter::once(first)
         .chain(own)
         .take(LAST)
@@ -531,7 +664,16 @@ mod tests {
             },
         ];
         let known = attempts(&b.programs[0], &known, std::slice::from_ref(&s));
-        let text = report(&b, &b.programs[0], Some(&s), &sample("crash-x86.log"), &[], &known);
+        let text = {
+            let about = About {
+                tried: &known,
+                version: "1.0.7.0",
+                own_files: &["binkw32.dll".into()],
+                lacks: &["xlive.dll, which x87-x86.exe asks for".into()],
+                ..About::default()
+            };
+            report(&b, &b.programs[0], Some(&s), &sample("crash-x86.log"), &about)
+        };
         for part in [
             "Program: Test\n",
             "Starts: C:\\Test\\X87-x86.exe\n",
@@ -539,7 +681,12 @@ mod tests {
             "Engine: mach9-test\n",
             "Graphics: compatible, chosen by Try a Fix\n",
             "Settings: environment variables: 1, arguments: 2, shared folders: 1\n",
+            "Version: 1.0.7.0\n",
             "Components: vc2010\n",
+            "Added: none\nOwn DLLs: binkw32.dll\nLacks: xlive.dll, which x87-x86.exe asks for\n",
+            "\nCrash:\n  Calls, the last first: ucrtbase+0x5d230, ucrtbase+0x6fac7, ",
+            ", x87-x86 printf+0x31, x87-x86+0x15ae, x87-x86 __tmainCRTStartup+0xdd, ",
+            "  Its DLLs and Microsoft's: x87-x86\n  The engine's DLLs: ucrtbase, kernelbase, kernel32, ntdll\n",
             "Fixes tried: 2\n  add-runtime vc2010, by the user: not opened with it\n",
             "\n  compatible-graphics, by the user: crashed after 12 seconds, no window was seen\nOutcome:",
             "Outcome: crashed after 12 seconds, no window was seen\n",
@@ -568,23 +715,39 @@ mod tests {
     }
 
     #[test]
+    fn a_whole_log_can_be_handed_on() {
+        let log = write(
+            b"# Engine: mach9\n# Arguments: --key hunter2\n# Rules: exe=*;env=API_KEY=hunter2;x=y\n\
+              Test from /Users/anna/Test/setup.exe\ncompatdb: test.exe [i386]\ncompatdb:   env API_KEY = hunter2\n\
+              compatdb:   arguments --key hunter2\ncompatdb:   d3d9 = builtin\n\tat Test.Main()\n\
+              c\0:\0\\\0x\0\nlogin password=hunter2\nno end",
+        );
+        assert_eq!(
+            clean_log(log.path()).unwrap(),
+            "# Engine: mach9\n# Rules: exe=*;\nTest from ~/Test/setup.exe\ncompatdb: test.exe [i386]\n\
+             compatdb:   d3d9 = builtin\n\tat Test.Main()\nc:\\x\nlogin password=…\nno end\n"
+        );
+    }
+
+    #[test]
     fn a_failure_names_the_file_who_asked_and_the_place() {
         let mut p = program(ProgramClass::Game, Arch::X64);
         p.settings.graphics = Graphics::Alternative;
         let b = bottle(vec![p]);
         let mut s = session(Outcome::Crashed, Some(112));
-        let text = report(&b, &b.programs[0], Some(&s), Path::new(""), &[], &[]);
+        let text = report(&b, &b.programs[0], Some(&s), Path::new(""), &About::default());
         assert!(
             text.contains("Graphics: alternative, chosen by the user\n") && !text.contains("Failure"),
             "{text}"
         );
         let mut says = |cause, exception, place: Option<&str>| {
             s.start.failure = Some(StartFailure {
+                said: None,
                 exception,
                 place: place.map(Into::into),
                 cause,
             });
-            let text = report(&b, &b.programs[0], Some(&s), Path::new(""), &[], &[]);
+            let text = report(&b, &b.programs[0], Some(&s), Path::new(""), &About::default());
             text.lines()
                 .find_map(|l| l.strip_prefix("Failure: ").map(str::to_owned))
                 .unwrap()
@@ -716,6 +879,40 @@ mod tests {
         }
     }
 
+    /// What was run to help the program, and how that went, tells more than that no component is there.
+    #[test]
+    fn a_report_names_the_installers_and_the_last_message() {
+        let b = bottle(vec![program(ProgramClass::Game, Arch::X86)]);
+        let failed = write(
+            b"Test from /Users/anna/Games/Test/Redist/vcredist_x86.exe\nBottle: 1\n> D:\\vcredist_x86.exe /q\n\
+            --- output ---\n0024:err:x:something in /Users/anna\n\
+            vcredist_x86.exe: InstallerFailed: the engine had to be killed before it saved the registry\n\
+            failed: InstallerFailed: the engine had to be killed before it saved the registry\n",
+        );
+        let worked = write(b"Test from /x/dx.exe\nBottle: 1\n> D:\\dx.exe /q\nended: exit code 0\n");
+        let installs = [failed.path(), worked.path()].map(PathBuf::from);
+        let about = About {
+            installs: &installs,
+            ..About::default()
+        };
+        let log = write(
+            b"0024:trace:msgbox:MSGBOX_OnInit L\"Out of memory in C:\\\\users\\\\user\\\\x.\\n\\nTell /Users/anna\"\n\
+            wine: Unhandled page fault on write access to 00000000 at address 005A9346 (thread 0024), starting debugger...\n",
+        );
+        let of = |outcome| report(&b, &b.programs[0], Some(&session(outcome, Some(1))), log.path(), &about);
+        assert!(!of(Outcome::Ended).contains("last message"));
+        let text = of(Outcome::Crashed);
+        for part in [
+            "\nIts last message: Out of memory in C:\\users\\user\\x. Tell ~\n",
+            "\nInstalls:\n  Test from vcredist_x86.exe\n    > D:\\vcredist_x86.exe /q\n    vcredist_x86.exe: InstallerFailed: the engine",
+            "\n    failed: InstallerFailed: the engine had to be killed before it saved the registry\n  Test from dx.exe\n",
+            "\n    ended: exit code 0\n",
+        ] {
+            assert!(text.contains(part), "{part:?} is not in:\n{text}");
+        }
+        assert!(!text.contains("anna") && !text.contains("something in"), "{text}");
+    }
+
     #[test]
     fn no_line_of_either_report_names_the_person() {
         let b = bottle(vec![program(ProgramClass::App, Arch::X64)]);
@@ -727,10 +924,13 @@ mod tests {
             ),
         ];
         let log = Path::new("/Users/anna/nothing/here.log");
-        for text in [
-            report(&b, &b.programs[0], None, log, &facts, &[]),
-            job_report(log, &facts),
-        ] {
+        let about = About {
+            facts: &facts,
+            lacks: &["x.dll, which /Users/ben/y asks for".into()],
+            version: "Anna's",
+            ..About::default()
+        };
+        for text in [report(&b, &b.programs[0], None, log, &about), job_report(log, &facts)] {
             let lower = text.to_lowercase();
             assert!(!lower.contains("anna") && !lower.contains("ben"), "{text}");
             assert!(text.contains("Could not start: internal: ~/x is"), "{text}");
@@ -744,7 +944,11 @@ mod tests {
             ("macOS", "26.7.3 (25H1)".to_owned()),
             ("Mac", "Mac16,8, Apple M4 Pro, 24 GB".to_owned()),
         ];
-        let text = report(&b, &b.programs[0], None, Path::new("/nothing/here.log"), &mac, &[]);
+        let about = About {
+            facts: &mac,
+            ..About::default()
+        };
+        let text = report(&b, &b.programs[0], None, Path::new("/nothing/here.log"), &about);
         let lines: Vec<_> = text.lines().take(4).collect();
         assert!(lines[0].starts_with("Report from: "));
         assert_eq!(
@@ -760,8 +964,15 @@ mod tests {
     #[test]
     fn a_report_without_a_log_or_session() {
         let b = bottle(vec![program(ProgramClass::App, Arch::X64)]);
-        let text = report(&b, &b.programs[0], None, Path::new("/nothing/here.log"), &[], &[]);
-        assert!(text.contains("Settings: standard\nComponents: none\nFixes tried: none\nOutcome: not started yet\n"));
+        let text = report(
+            &b,
+            &b.programs[0],
+            None,
+            Path::new("/nothing/here.log"),
+            &About::default(),
+        );
+        let nothing = "Components: none\nAdded: none\nOwn DLLs: none\nLacks: none\nFixes tried: none\n";
+        assert!(text.contains(&format!("Settings: standard\n{nothing}Outcome: not started yet\n")));
         assert!(text.ends_with("There is no log.\n"));
     }
 

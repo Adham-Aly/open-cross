@@ -41,6 +41,7 @@ mod removal;
 mod saves;
 mod settings;
 mod setups;
+mod shown;
 mod starts;
 mod startup;
 mod steam;
@@ -65,4 +66,5 @@ pub use own_programs::originals;
 pub use saves::{
     DocumentsOffer, GamesFolder, GamesOffer, LeftOutOffer, PlaceKind, PlaceView, RemoveOffer, SavesBack, SavesCopy,
 };
+pub use shown::log_to_show;
 pub use views::*;

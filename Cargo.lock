@@ -1126,7 +1126,7 @@ dependencies = [
 
 [[package]]
 name = "oc-app"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "objc2-core-foundation",
  "oc-archive",
@@ -1155,7 +1155,7 @@ dependencies = [
 
 [[package]]
 name = "oc-archive"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "icu_normalizer",
  "libc",
@@ -1180,14 +1180,14 @@ dependencies = [
 
 [[package]]
 name = "oc-bindgen"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "uniffi",
 ]
 
 [[package]]
 name = "oc-bottles"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "libc",
  "oc-model",
@@ -1204,7 +1204,7 @@ dependencies = [
 
 [[package]]
 name = "oc-engine"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "compatdb-core",
  "libc",
@@ -1229,7 +1229,7 @@ dependencies = [
 
 [[package]]
 name = "oc-fake-wine"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "compatdb-core",
  "libc",
@@ -1247,7 +1247,7 @@ dependencies = [
 
 [[package]]
 name = "oc-fetch"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "objc2-foundation",
  "oc-model",
@@ -1260,7 +1260,7 @@ dependencies = [
 
 [[package]]
 name = "oc-ffi"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "oc-app",
  "oc-model",
@@ -1272,7 +1272,7 @@ dependencies = [
 
 [[package]]
 name = "oc-ffi-testing"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "oc-app",
  "oc-bottles",
@@ -1286,7 +1286,7 @@ dependencies = [
 
 [[package]]
 name = "oc-help"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "oc-model",
  "oc-testkit",
@@ -1301,7 +1301,7 @@ dependencies = [
 
 [[package]]
 name = "oc-inspect"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "oc-model",
  "proptest",
@@ -1313,7 +1313,7 @@ dependencies = [
 
 [[package]]
 name = "oc-install"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "oc-archive",
  "oc-bottles",
@@ -1338,7 +1338,7 @@ dependencies = [
 
 [[package]]
 name = "oc-launchers"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "image",
  "objc2-core-foundation",
@@ -1355,7 +1355,7 @@ dependencies = [
 
 [[package]]
 name = "oc-model"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "serde",
  "serde_json",
@@ -1366,7 +1366,7 @@ dependencies = [
 
 [[package]]
 name = "oc-proc"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "libc",
  "objc2",
@@ -1381,7 +1381,7 @@ dependencies = [
 
 [[package]]
 name = "oc-recover"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "oc-archive",
  "oc-bottles",
@@ -1401,7 +1401,7 @@ dependencies = [
 
 [[package]]
 name = "oc-sandbox"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "libc",
  "oc-model",
@@ -1411,7 +1411,7 @@ dependencies = [
 
 [[package]]
 name = "oc-shell"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "icns",
  "image",
@@ -1423,7 +1423,7 @@ dependencies = [
 
 [[package]]
 name = "oc-steam"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "oc-bottles",
  "oc-model",
@@ -1435,7 +1435,7 @@ dependencies = [
 
 [[package]]
 name = "oc-testkit"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "libc",
  "oc-model",
@@ -1446,7 +1446,7 @@ dependencies = [
 
 [[package]]
 name = "ocx"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "assert_cmd",
  "clap",
@@ -1473,7 +1473,7 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "opencross-helper"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "assert_cmd",
  "clap",
@@ -1499,7 +1499,7 @@ dependencies = [
 
 [[package]]
 name = "opencross-launcher"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "assert_cmd",
  "oc-launchers",

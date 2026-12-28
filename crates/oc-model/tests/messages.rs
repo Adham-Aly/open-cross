@@ -3,7 +3,7 @@
 use oc_model::*;
 use std::collections::BTreeMap;
 
-const CODES: [Code; 75] = {
+const CODES: [Code; 76] = {
     use Code::*;
     [
         EngineMissing,
@@ -42,6 +42,7 @@ const CODES: [Code; 75] = {
         SettingRefused,
         NoAccess,
         InstallerFailed,
+        InstallNotSaved,
         InstallerCancelled,
         NothingInstalled,
         NeedsDriver,
@@ -243,11 +244,25 @@ fn a_full_disk_never_has_what_is_needed() {
 }
 
 #[test]
+fn a_program_that_ended_badly_speaks_for_itself() {
+    let said = |text: &str| params(&[("name", "Game"), ("said", text)]);
+    let body = |code, text: &str| message(code, &said(text)).body;
+    let about_it = "Open it again. If it happens again, this may help:";
+    assert_eq!(
+        body(Code::Crashed, "Please install the game again"),
+        format!("Its last message was: “Please install the game again.” {about_it}")
+    );
+    assert!(body(Code::NoWindow, "What now?").starts_with("Its last message was: “What now?” "));
+    // Here the cause is known.
+    assert!(!body(Code::MissingFile, "What now?").contains("What now?"));
+}
+
+#[test]
 fn a_note_does_not_call_an_install_failed() {
     let name = params(&[("name", "Game")]);
     let failed = note(Code::InstallerFailed, &name);
     assert_eq!(failed.title, "Game may not be complete");
-    assert_eq!(failed.actions, [Action::ShowLog, Action::Dismiss]);
+    assert_eq!(failed.actions, [Action::CopyReport, Action::ShowLog, Action::Dismiss]);
     let driver = note(Code::NeedsDriver, &name);
     assert_eq!(driver.title, message(Code::NeedsDriver, &name).title);
     assert_eq!(driver.actions, [Action::Dismiss]);

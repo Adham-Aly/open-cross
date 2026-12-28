@@ -59,11 +59,12 @@ class Fixtures:
         self._behave(path, {"sleep_ms": 300})
         return Fixture(path)
 
-    def crash(self, after=0.3):
-        """Crashes after so many seconds, without ever showing a window."""
-        path, milliseconds = self._copy("x64", "fx-crash"), int(after * 1000)
+    def crash(self, after=0.3, says=None, arch="x64"):
+        """Crashes after so many seconds, without ever showing a window. On the real engine it can say something first, in a
+        message box that is gone at once."""
+        path, milliseconds = self._copy(arch, "fx-crash"), int(after * 1000)
         self._behave(path, {"sleep_ms": milliseconds, "crash": True})
-        return Fixture(path, str(milliseconds))
+        return Fixture(path, f'{milliseconds} "{says}"' if says else str(milliseconds))
 
     def ends_with(self, exit_code):
         """On the fake engine only: closes its window after a moment, with this exit code."""

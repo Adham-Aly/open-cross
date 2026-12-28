@@ -191,6 +191,10 @@ extension Demo {
     /// The words of the core for each way an installation can end badly.
     static let jobFailures: [UiMessage] = [
         installerFailed("Paint"), notAWindowsFile, diskFull,
+        message(
+            "install-not-saved", "Paint was not installed",
+            "Its installer finished, but not everything it had set up was saved. So all of it was taken back, and nothing was changed. "
+                + "Restart your Mac, then try again.", [.retry, .copyReport, .showLog]),
         message("not-found", "Paint is no longer there", "It may have been moved or deleted.", [.removeProgram, .dismiss]),
         message(
             "unsupported-store-package", "Windows Store packages do not work here",

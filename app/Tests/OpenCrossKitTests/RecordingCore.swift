@@ -245,6 +245,10 @@ final class RecordingCore: CoreClient {
         try await note("logPath", program)
         return try await demo.logPath(program: program)
     }
+    func logToShow(_ log: String) async throws -> String {
+        try await note("logToShow", log)
+        return try await demo.logToShow(log)
+    }
     func report(program: String) async throws -> String {
         try await note("report", program)
         return try await demo.report(program: program)

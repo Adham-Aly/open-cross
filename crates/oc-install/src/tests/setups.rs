@@ -110,6 +110,60 @@ fn when_none_works_nothing_has_happened() {
     assert_eq!(bench.only_bottle(), b);
 }
 
+/// Such as one that was damaged on its way.
+#[test]
+fn a_component_whose_installer_fails_comes_from_microsoft() {
+    let bench = Bench::new();
+    let b = game(&bench);
+    let vc = bench.tree(&b).join("drive_c/Programs/Cave/Extras/vc.exe");
+    fs::write(&vc, visual_c("x64", &Behaviour::exits(1603))).unwrap();
+    // Without the internet it is the failure of the file that counts.
+    let e = run(&bench, &b, std::slice::from_ref(&vc)).unwrap_err();
+    assert_eq!(
+        (e.code, e.params["name"].as_str(), e.params["exit"].as_str()),
+        (Code::InstallerFailed, "vc.exe", "1603")
+    );
+    bench.assert_sound();
+    assert_eq!(bench.only_bottle(), b);
+
+    let ours = [Pe::new(Arch::X86).build(), works().trailer()].concat();
+    for file in ["VC_redist.x86.exe", "VC_redist.x64.exe"] {
+        bench.fetcher.serve(file, ours.clone());
+    }
+    let done = run(&bench, &b, &[vc]).unwrap();
+    bench.assert_sound();
+    assert_eq!(done.failed.len(), 0);
+    let after = bench.only_bottle();
+    assert_eq!(after.additions[0].name, "Visual C++ 2022");
+    assert!(bench.tree(&after).join("drive_c/windows/system32/mfc140u.dll").exists());
+    assert!(bench.logs().contains("Now the one from Microsoft"), "{}", bench.logs());
+}
+
+/// The others would have been put on top of a tree whose registry does not fit its files.
+#[test]
+fn when_the_registry_is_lost_all_of_them_run_again() {
+    let bench = Bench::new();
+    let b = game(&bench);
+    let kept = bench.tree(&b).join("drive_c/Programs/Cave/Extras");
+    let files = ["vc x86.exe", "vc.exe"].map(|name| kept.join(name));
+    bench.engine.kill_next_server();
+    run(&bench, &b, &files).unwrap();
+    bench.assert_sound();
+    let after = bench.only_bottle();
+    assert_eq!((after.live_tree, after.additions.len()), (2, 2));
+    assert_eq!(bench.logs().matches("Once more from the beginning").count(), 1);
+
+    bench.undo(b.id).unwrap();
+    bench.engine.kill_next_servers(2);
+    let e = run(&bench, &b, &files).unwrap_err();
+    assert_eq!(
+        (e.code, e.params["name"].as_str()),
+        (Code::InstallNotSaved, "vc x86.exe")
+    );
+    bench.assert_sound();
+    assert_eq!(bench.only_bottle(), b);
+}
+
 /// One from anywhere on the Mac, which brings a program of its own.
 #[test]
 fn an_installer_from_elsewhere() {

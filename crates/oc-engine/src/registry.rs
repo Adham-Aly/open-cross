@@ -110,6 +110,40 @@ pub(crate) fn missing(tree: &Path, wanted: Vec<Value>) -> Result<Vec<Value>> {
     }
 }
 
+/// Does a stopped tree hold what its programs had written to the registry before `oc-runner.exe` left this mark there? It counts
+/// its marks, and puts each into both of these files. The server writes a file as a whole, beside the old one, so a mark in it
+/// answers for everything before.
+pub fn has_saved(tree: &Path, mark: &str) -> Result<bool> {
+    for file in ["system.reg", "user.reg"] {
+        let text = match safe_fs::read(&tree.join(file), LIMIT) {
+            Err(e) if e.code == Code::NotFound => return Ok(false),
+            text => text?,
+        };
+        if !has_mark(&String::from_utf8_lossy(&text), mark) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+fn has_mark(text: &str, wanted: &str) -> bool {
+    let parts = |mark: &str| {
+        let (run, count) = mark.split_once('.')?;
+        Some((run.to_owned(), count.parse::<u32>().ok()?))
+    };
+    let own = text
+        .lines()
+        .skip_while(|line| !line.starts_with(r"[Software\\Wine\\OpenCross]"))
+        .skip(1)
+        .take_while(|line| !line.starts_with('['));
+    let noted = own.filter_map(value).find_map(|(name, data)| match data {
+        Some(Data::Text(mark)) if name == "Saved" => parts(&mark),
+        _ => None,
+    });
+    let is_there = |((run, count), (wanted, least)): (_, (String, u32))| run == wanted && count >= least;
+    noted.zip(parts(wanted)).is_some_and(is_there)
+}
+
 /// The keys in which Windows' programs look for fonts, DirectWrite among them.
 const FONTS: [&str; 2] = [
     r"HKEY_LOCAL_MACHINE\Software\Microsoft\Windows NT\CurrentVersion\Fonts",
@@ -314,6 +348,32 @@ mod tests {
         std::fs::write(&file, REG).unwrap();
         remove_damaged(&tree).unwrap();
         assert!(file.exists());
+    }
+
+    #[test]
+    fn a_mark_answers_for_what_came_before_it() {
+        let with =
+            |mark: &str| format!("{REG}\n[Software\\\\Wine\\\\OpenCross] 1\n#time=1\n\"Saved\"=\"{mark}\"\n\n[Z] 1\n");
+        assert!(has_mark(&with("1dc7f.4"), "1dc7f.4") && has_mark(&with("1dc7f.10"), "1dc7f.4"));
+        for (there, wanted) in [
+            ("1dc7f.3", "1dc7f.4"),
+            ("1dc7e.9", "1dc7f.4"),
+            ("", "1dc7f.1"),
+            ("1dc7f.4", ""),
+        ] {
+            assert!(!has_mark(&with(there), wanted), "{there:?} {wanted:?}");
+        }
+        let elsewhere = "[Software\\\\Other] 1\n\"Saved\"=\"1dc7f.4\"\n";
+        assert!(!has_mark(elsewhere, "1dc7f.4") && !has_mark(REG, "1dc7f.4"));
+
+        let dir = tempfile::TempDir::new().unwrap();
+        let tree = dir.path().canonicalize().unwrap();
+        std::fs::write(tree.join("system.reg"), with("a.2")).unwrap();
+        assert!(!has_saved(&tree, "a.2").unwrap(), "the user's part is missing");
+        std::fs::write(tree.join("user.reg"), with("a.1")).unwrap();
+        assert!(!has_saved(&tree, "a.2").unwrap(), "the user's part is older");
+        std::fs::write(tree.join("user.reg"), with("a.2")).unwrap();
+        assert!(has_saved(&tree, "a.2").unwrap());
     }
 
     #[test]

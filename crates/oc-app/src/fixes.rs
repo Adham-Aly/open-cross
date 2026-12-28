@@ -6,12 +6,15 @@ use crate::{
     failure::Logged,
     jobs::Order,
     library::{NoFixLeft, ended_badly},
+    shown,
     steam::steam_app,
-    views::{FixOffer, path_text},
+    views::FixOffer,
 };
 use oc_engine::{is_builtin, output, paths::find_dll};
 use oc_help::Fix;
+use oc_inspect::Why;
 use oc_model::*;
+use oc_recover::Evidence;
 use std::{
     collections::HashMap,
     fs,
@@ -94,14 +97,15 @@ impl App {
         })
     }
 
-    /// The newest log of a program, or the log of a job.
+    /// The newest log of a program, or the log of a job, as a copy to show.
     pub fn log_path(&self, program_or_job: &str) -> Result<Option<String>> {
-        if let Some(job) = self.core.jobs.find(program_or_job) {
-            return Ok(self.core.job_log(job).as_deref().map(path_text));
-        }
-        self.core.with_any(program_or_job, |b, p| {
-            Ok(self.core.telling_session(b, p)?.map(|s| path_text(&s.log)))
-        })
+        let log = match self.core.jobs.find(program_or_job) {
+            Some(job) => self.core.job_log(job),
+            None => self.core.with_any(program_or_job, |b, p| {
+                Ok(self.core.telling_session(b, p)?.map(|s| s.log))
+            })?,
+        };
+        log.map(|log| shown::show(&self.core.layout(), &log)).transpose()
     }
 
     /// Text for someone who helps. Names no home folder.
@@ -121,7 +125,27 @@ impl App {
                 facts.push(("Could not start", format!("{}: {}", f.code, f.detail)));
             }
             let tried = oc_help::attempts(p, &self.core.starts().read(b, p), &self.core.store.sessions(b.id)?);
-            Ok(oc_help::report(b, p, session.as_ref(), log, &facts, &tried))
+            let evidence = Evidence::of(&self.core.layout(), b, p);
+            let version = evidence.program.as_ref().map_or("", |pe| pe.version.version.as_str());
+            let is_main = |file: &str| match &p.target {
+                Target::Windows { path } => path
+                    .rsplit(['\\', '/'])
+                    .next()
+                    .is_some_and(|n| n.eq_ignore_ascii_case(file)),
+                Target::SteamGame { .. } => false,
+            };
+            let names = evidence.files.iter().map(|(name, _)| name.clone());
+            let own_files: Vec<String> = names.filter(|name| !is_main(name)).collect();
+            let installs = self.core.store.job_logs(b.id).logged("find the logs of installs");
+            let about = oc_help::About {
+                facts: &facts,
+                tried: &tried,
+                version,
+                own_files: &own_files,
+                lacks: &lacks(&evidence),
+                installs: &installs.unwrap_or_default(),
+            };
+            Ok(oc_help::report(b, p, session.as_ref(), log, &about))
         })
     }
 }
@@ -333,6 +357,24 @@ impl Core {
         }
         oc_help::job_report(&p.layout.job_log(job), &facts)
     }
+}
+
+/// What a program asks for and nobody has, in the words of the report.
+fn lacks(e: &Evidence) -> Vec<String> {
+    let missing = e.missing.iter().map(|m| {
+        let by = m.asked_by.file_name().unwrap_or_default().to_string_lossy();
+        let when = if m.at_start { "at the start" } else { "later or never" };
+        let why = match m.why {
+            Why::Absent => "",
+            Why::WrongArch { .. } => ", there is only one for another processor",
+            Why::DebugRuntime => ", which only developers have",
+        };
+        format!("{} (for {by}, {when}{why})", m.dll)
+    });
+    missing
+        .chain(e.parts.iter().cloned())
+        .chain(e.components.iter().cloned())
+        .collect()
 }
 
 fn undo_steps(b: &mut BottleFile, program: ProgramId) {

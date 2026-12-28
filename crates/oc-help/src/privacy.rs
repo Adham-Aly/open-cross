@@ -1,6 +1,9 @@
 use std::path::{Component, Path};
 
+/// Characters of a line in a report.
 const LINE: usize = 400;
+/// And in a whole log, where the end of a long line can matter.
+const LOG_LINE: usize = 4000;
 
 /// Makes text fit to be shown to others.
 pub struct Cleaner {
@@ -34,13 +37,21 @@ impl Cleaner {
         Self { names }
     }
 
-    /// One line: no control characters, no name of a person or a Mac, no passwords, not too long.
+    /// One line: no control characters but tabs, no name of a person or a Mac, no passwords, not too long.
     pub fn clean(&self, line: &str) -> String {
-        let enough = line.chars().filter(|c| !c.is_control()).take(LINE * 4);
+        self.clean_to(line, LINE)
+    }
+    /// The same for a line of a whole log.
+    pub fn clean_long(&self, line: &str) -> String {
+        self.clean_to(line, LOG_LINE)
+    }
+
+    fn clean_to(&self, line: &str, most: usize) -> String {
+        let enough = line.chars().filter(|c| !c.is_control() || *c == '\t').take(most * 4);
         let mut line = self.without_names(&without_addresses(&without_secrets(&without_homes(
             &enough.collect::<String>(),
         ))));
-        if let Some((end, _)) = line.char_indices().nth(LINE) {
+        if let Some((end, _)) = line.char_indices().nth(most) {
             line.truncate(end);
             line.push('…');
         }

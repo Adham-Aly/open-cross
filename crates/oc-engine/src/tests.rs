@@ -88,7 +88,7 @@ fn a_program_gets_exactly_this_environment() {
         ("WINEMSYNC", "1"),
         (
             "WINEDEBUG",
-            "fixme-all,-dbghelp_msc,-dbghelp_dwarf,-dbghelp_pdb,-dbghelp_macho",
+            "fixme-all,trace+msgbox,-dbghelp_msc,-dbghelp_dwarf,-dbghelp_pdb,-dbghelp_macho",
         ),
         ("WINEDLLOVERRIDES", "winemenubuilder.exe,powershell.exe=d"),
         ("WINE_COMPATDB_FILE", s.l.rules(s.b.id).to_str().unwrap()),

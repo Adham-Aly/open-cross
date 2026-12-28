@@ -312,6 +312,8 @@ impl Core {
             .as_ref()
             .is_ok_and(|d| d.as_ref().is_some_and(|d| self.was_copied(d)));
         self.jobs.end(report.id, |j| {
+            // The person has picked these files because it did not start.
+            let is_for_program = matches!(j.order, Order::SetUp { .. });
             let v = &mut j.view;
             (v.can_cancel, v.cancelling, v.fraction, v.quiet_minutes) = (false, false, None, 0);
             v.detail.clear();
@@ -339,6 +341,10 @@ impl Core {
                         // The pictures of the job go.
                         v.icon_path = None;
                     }
+                    let e = match is_for_program {
+                        true => e.with("program", &v.title),
+                        false => e,
+                    };
                     let mut message = UiMessage::of(&named(e, &v.title), log.as_deref());
                     // Without the engine nothing works, and what was dropped on a program was meant to help it: nobody may be
                     // left alone with that, whatever the reason was.

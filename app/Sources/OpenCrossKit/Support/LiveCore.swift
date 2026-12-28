@@ -160,6 +160,11 @@ final class LiveCore: CoreClient {
     func logPath(program: String) async throws -> String? {
         try await call { try $0.logPath(program: program) }
     }
+    func logToShow(_ log: String) async throws -> String {
+        try await withCheckedThrowingContinuation { continuation in
+            queue.async { continuation.resume(with: Result { try CoreBindings.logToShow(log: log) }) }
+        }
+    }
     func report(program: String) async throws -> String {
         try await call { try $0.report(program: program) }
     }

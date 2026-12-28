@@ -134,8 +134,56 @@ fn a_quiet_log_names_nothing() {
 }
 
 #[test]
+fn the_last_message_is_read_as_the_engine_wrote_it() {
+    let said = |text: &str| {
+        last_message(&format!(
+            "0024:trace:msgbox:MSGBOX_OnInit L\"first\"\n0024:trace:msgbox:MSGBOX_OnInit {text}\nerr:x\n"
+        ))
+    };
+    let long = "word ".repeat(80);
+    for (text, wanted) in [
+        (
+            r#"L"Invalid resource detected - Please re-install the game""#,
+            "Invalid resource detected - Please re-install the game",
+        ),
+        (
+            r#"L"Can't open \"C:\\game\\a.pak\".\r\n\tQuit\x2026""#,
+            "Can't open \"C:\\game\\a.pak\". Quit…",
+        ),
+        (r#"L"\x65e5\x672c\xd83d\xde00""#, "日本😀"),
+        (r#"L"It was cut here"..."#, "It was cut here…"),
+        ("L\"cut by another line", "cut by another line…"),
+    ] {
+        assert_eq!(said(text).as_deref(), Some(wanted), "{text}");
+    }
+    let short = said(&format!("L\"{long}\"")).unwrap();
+    assert!(short.ends_with('…') && short.chars().count() == 241, "{short}");
+    assert_eq!(said(r#"L" \n ""#), None);
+    assert_eq!(last_message("0024:err:msgbox:x L\"y\"\n"), None);
+}
+
+/// The message comes from the program itself, right before it ends on purpose. Reported by a person with an old game.
+#[test]
+fn a_program_that_says_why_it_breaks_down() {
+    let text = concat!(
+        "0024:trace:msgbox:MSGBOX_OnInit L\"Invalid resource detected - Please re-install the game\"\n",
+        "wine: Unhandled page fault on write access to 00000000 at address 005A9346 (thread 0024), starting debugger...\n",
+        "Unhandled exception: page fault on write access to 0x00000000 in wow64 32-bit code (0x005a9346).\n",
+        "Backtrace:\n=>0 0x005a9346 in game (+0x1a9346) (0x02004810)\n  1 0xdddddddd (0x02004820)\n",
+    );
+    let why = failure(text, &[]).unwrap();
+    assert_eq!((why.cause, why.exception), (Cause::Crash, Some(ACCESS_VIOLATION)));
+    assert_eq!(why.place.as_deref(), Some("game+0x1a9346"));
+    assert_eq!(
+        why.said.as_deref(),
+        Some("Invalid resource detected - Please re-install the game")
+    );
+}
+
+#[test]
 fn remedies_end() {
     let crash = |exception, cause| StartFailure {
+        said: None,
         exception,
         place: None,
         cause,
@@ -209,6 +257,7 @@ fn a_choice_of_the_person_stays() {
     let mut b = bottle(vec![program(ProgramClass::Game, Arch::X64)]);
     b.programs[0].settings.graphics = Graphics::Compatible;
     let why = StartFailure {
+        said: None,
         exception: None,
         place: None,
         cause: Cause::ShowsNothing,

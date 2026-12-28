@@ -51,7 +51,7 @@ enum Demo {
     static func installerFailed(_ name: String) -> UiMessage {
         message(
             "installer-failed", "\(name) was not installed", "Its installer stopped with error 1603. Nothing was changed.",
-            [.showInstaller, .retry, .showLog])
+            [.showInstaller, .retry, .copyReport, .showLog])
     }
     static func noWindow(_ name: String) -> UiMessage {
         message("no-window", "\(name) closed without opening a window", "What to try next:", [.tryFix, .copyReport, .showLog])
@@ -135,6 +135,12 @@ enum Demo {
     static let didNotStart = message(
         "did-not-start", "Ember Rally does not start yet",
         "OpenCross tried to fix it, which did not help, and put your settings back. What to try next:",
+        [.runSetupFiles, .chooseProgram, .tryFix, .copyReport, .showLog])
+    /// The program itself had something to say.
+    static let didNotStartAndSaidWhy = message(
+        "did-not-start", "Ember Rally does not start yet",
+        "Its last message was: “Invalid data detected. Please install the game again.” "
+            + "OpenCross tried to fix it, which did not help, and put your settings back. What to try next:",
         [.runSetupFiles, .chooseProgram, .tryFix, .copyReport, .showLog])
     static func withoutWindow(_ name: String) -> UiMessage {
         message(

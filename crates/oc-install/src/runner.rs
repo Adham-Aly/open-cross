@@ -51,7 +51,7 @@ pub(crate) struct Ended {
 impl fmt::Display for Ended {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.exit {
-            Some(code) => write!(f, "exit code {code}")?,
+            Some(code) => write!(f, "exit code {}", command::code_in_words(code))?,
             None => write!(f, "no exit code")?,
         }
         match self.launched.as_slice() {
@@ -88,13 +88,16 @@ pub(crate) fn run(cx: &Context<'_>, command: &Command<'_>, log: &mut JobLog) -> 
     };
     let mut tail = Tail::new(report, command.silent);
     let Watched { output, why, stopped } = watch(cx, &tree, &plan, command.silent, &mut tail, &is_installed);
+    // It may have said more before it ended by itself. After a stop that no longer counts.
+    if why.is_none() {
+        tail.follow(&is_installed);
+    }
     // Again: the command may have reached the engine only after the first stop.
-    let again = stop(cx, &tree, why.as_ref());
+    let again = stop(cx, &tree, why.as_ref(), &tail);
     let stopped = match why {
         Some(Stop::Cancelled) => again,
         _ => stopped.and(again),
     };
-    tail.follow(&is_installed);
 
     if let Ok(output) = &output {
         log.section("output", &output.output);
@@ -130,10 +133,10 @@ pub(crate) fn run(cx: &Context<'_>, command: &Command<'_>, log: &mut JobLog) -> 
 }
 
 /// What a cancelled installer wrote is of no use to anybody.
-fn stop(cx: &Context<'_>, tree: &Path, why: Option<&Stop>) -> Result<()> {
+fn stop(cx: &Context<'_>, tree: &Path, why: Option<&Stop>, tail: &Tail) -> Result<()> {
     match why {
         Some(Stop::Cancelled) => cx.stop(tree),
-        _ => cx.stop_saved(tree),
+        _ => cx.stop_saved(tree, tail.facts.mark.as_deref()),
     }
 }
 
@@ -225,7 +228,7 @@ fn watch(
         // The session first, in the way that keeps its registry. When the installer had done its work, that ends the command
         // as well, and what it printed is kept. Otherwise the command may not have reached the engine yet.
         let stopped = if why.is_some() {
-            stop(cx, tree, why.as_ref())
+            stop(cx, tree, why.as_ref(), tail)
         } else {
             Ok(())
         };
@@ -299,5 +302,5 @@ pub(crate) fn restart(cx: &Context<'_>, bottle: &BottleFile, tree: u32, log: &mu
             log.line(e);
         }
     }
-    cx.stop_saved(&folder)
+    cx.stop_saved(&folder, None)
 }

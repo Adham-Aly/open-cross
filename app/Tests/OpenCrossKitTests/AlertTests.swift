@@ -42,4 +42,26 @@ import Testing
         open.restartNeeded = true
         #expect(try await keys(Demo.library([open])) { $0.askToRestart(open) } == ["\u{1b}": "Later"])
     }
+
+    /// An alert shows three buttons and drops the others without a word, the one that closes it among them.
+    @Test func moreAnswersThanAnAlertHoldsGetASheetWithAllOfThem() async throws {
+        let actions: [UiAction] = [.showInstaller, .retry, .copyReport, .showLog, .dismiss]
+        let fixture = await Fixture()
+        var message = Demo.message("installer-failed", "“vcredist.exe” was not installed", "It ended with error 5.", actions)
+        message.logPath = "/logs/w"
+        var job = Demo.job("w", "vcredist.exe", .failed, kind: .addition, message: message)
+        (job.program, job.work) = ("notepad", .adding)
+        await fixture.core.demo.publish(job)
+        let interface = Interface(fixture.model)
+        try await interface.waitFor("the sheet") { interface.isShowingSheet }
+        for action in actions { try await interface.control(Strings.title(of: action)) }
+
+        try await interface.press(Strings.title(of: .showLog))
+        await eventually { !fixture.desktop.actions.isEmpty }
+        #expect(fixture.model.failure != nil && interface.isShowingSheet, "the question is still open beside the log")
+        try await interface.press(Strings.title(of: .dismiss))
+        try await interface.waitFor("the end of the sheet") { !interface.isShowingSheet }
+        #expect(fixture.model.failure == nil)
+        #expect(fixture.core.calls.last == "dismissJob w")
+    }
 }

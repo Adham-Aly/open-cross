@@ -86,7 +86,8 @@ import Testing
 
             await model.run(.showLog, of: problem, about: .program(broken.id))
             guard case .openLog(let log)? = live.desktop.actions.last else { return #expect(Bool(false), "no log") }
-            #expect(FileManager.default.isReadableFile(atPath: log))
+            let text = try String(contentsOfFile: log, encoding: .utf8)
+            #expect(!text.isEmpty && !text.contains(NSUserName()) && log != problem.logPath)
             await model.run(.copyReport, of: problem, about: .program(broken.id))
             guard case .report(let report)? = model.sheet else { return #expect(Bool(false), "no report") }
             #expect(report.text.contains("Broken"))

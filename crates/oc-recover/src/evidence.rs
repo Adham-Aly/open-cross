@@ -140,6 +140,7 @@ pub fn cause(logs: &[&Path], e: &Evidence, not_loaded: bool) -> Option<StartFail
         return said;
     }
     let exception = said.as_ref().and_then(|f| f.exception);
+    let message = said.as_ref().and_then(|f| f.said.clone());
     // One that is missing at the start is never reached by a program that runs already.
     let wanted = |m: &&Missing| match exception {
         Some(NOT_FOUND_LATER) => !m.at_start,
@@ -164,6 +165,7 @@ pub fn cause(logs: &[&Path], e: &Evidence, not_loaded: bool) -> Option<StartFail
         exception,
         place: said.and_then(|f| f.place),
         cause,
+        said: message,
     })
 }
 

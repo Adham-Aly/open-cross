@@ -726,7 +726,7 @@ public protocol CoreApiProtocol: AnyObject, Sendable {
     func library() throws  -> Library
     
     /**
-     * Program or job ID.
+     * Program or job ID. A copy for the person, like that of `log_to_show`.
      */
     func logPath(program: String) throws  -> String?
     
@@ -1236,7 +1236,7 @@ open func library()throws  -> Library  {
 }
     
     /**
-     * Program or job ID.
+     * Program or job ID. A copy for the person, like that of `log_to_show`.
      */
 open func logPath(program: String)throws  -> String?  {
     return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
@@ -7045,6 +7045,18 @@ public func forgetPreferences()  {try! rustCall() {
 }
 }
 /**
+ * A copy of the log that `UiMessage.log_path` names, for the person: without their name, that of the Mac, and passwords. Also
+ * when the core could not be created. Reads the whole log, so not on the main thread.
+ */
+public func logToShow(log: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+        uniffiCallStatus in
+    uniffi_opencross_ffi_fn_func_log_to_show(
+        FfiConverterString.lower(log),uniffiCallStatus
+    )
+})
+}
+/**
  * Endings of the files that can be added, in lower case and without the dot. Folders can be added as well.
  */
 public func supportedTypes() -> [String]  {
@@ -7071,6 +7083,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.contractVersionMismatch
     }
     if (uniffi_opencross_ffi_checksum_func_forget_preferences() != 18582) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opencross_ffi_checksum_func_log_to_show() != 39761) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_opencross_ffi_checksum_func_supported_types() != 55259) {
@@ -7148,7 +7163,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_opencross_ffi_checksum_method_coreapi_library() != 1907) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_opencross_ffi_checksum_method_coreapi_log_path() != 3403) {
+    if (uniffi_opencross_ffi_checksum_method_coreapi_log_path() != 55842) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_opencross_ffi_checksum_method_coreapi_look() != 2070) {

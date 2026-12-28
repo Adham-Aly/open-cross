@@ -2,7 +2,7 @@
 
 use crate::{
     log, prefix, print,
-    process::{Start, own_file},
+    process::{Start, blocked_signals, own_file},
     protocol::{ServerFolder, ToProgram, ToServer, first_byte, lock_holder, peer, receive, send},
 };
 use oc_testkit::{ENGINE_VERSION, machine::JobEvent, registry::Registry, tree};
@@ -25,6 +25,8 @@ use std::{
 const LINGER: Duration = Duration::from_secs(4);
 /// The lock belongs to another server.
 const ALREADY_RUNNING: u8 = 2;
+/// For tests: a server that is started with this hears no signal.
+const DEAF: &str = "OC_FAKE_DEAF";
 
 pub fn main(args: &[&str]) -> Result<ExitCode, String> {
     match args {
@@ -138,19 +140,26 @@ fn serve() -> Result<ExitCode, String> {
     Ok(ExitCode::SUCCESS)
 }
 
+/// One that was blocked when the server was started never reaches it, as with the real one.
 fn listen_for_signals(sender: Sender<Event>) {
-    let mut signals = 0;
-    // SAFETY: plain system calls on a local value.
+    let is_deaf = env::var_os(DEAF).is_some();
+    let (given, mut heard, mut blocked) = (blocked_signals(), 0, 0);
+    // SAFETY: plain system calls on local values.
     unsafe {
-        libc::sigemptyset(&mut signals);
-        libc::sigaddset(&mut signals, libc::SIGINT);
-        libc::sigaddset(&mut signals, libc::SIGTERM);
-        libc::pthread_sigmask(libc::SIG_BLOCK, &signals, std::ptr::null_mut());
+        libc::sigemptyset(&mut heard);
+        libc::sigemptyset(&mut blocked);
+        for signal in [libc::SIGINT, libc::SIGTERM] {
+            libc::sigaddset(&mut blocked, signal);
+            if !is_deaf && libc::sigismember(&given, signal) == 0 {
+                libc::sigaddset(&mut heard, signal);
+            }
+        }
+        libc::pthread_sigmask(libc::SIG_BLOCK, &blocked, std::ptr::null_mut());
     }
     thread::spawn(move || {
         let mut signal = 0;
         // SAFETY: both pointers are to values of this thread.
-        while unsafe { libc::sigwait(&signals, &mut signal) } == 0 && sender.send(Event::Signal(signal)).is_ok() {}
+        while unsafe { libc::sigwait(&heard, &mut signal) } == 0 && sender.send(Event::Signal(signal)).is_ok() {}
     });
 }
 

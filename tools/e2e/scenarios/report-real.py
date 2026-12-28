@@ -1,5 +1,6 @@
 """Copy Report on the real engine: it holds what somebody who helps needs, and nothing private."""
 import getpass
+import pathlib
 import platform
 
 from _probes import Probes, change, run, without_windows
@@ -44,6 +45,21 @@ def scenario(t):
     for part in ("Outcome: crashed after ", "Kind: app, x64\n", "wine: Unhandled page fault on ", "Unhandled exception: "):
         t.check(part in report, f"{part!r} is not in the report:\n{report}")
     nothing_private(t, report)
+
+    # Like many a game that gives up: a message that nobody can read in time, and then it breaks down on purpose.
+    giving_up = t.install(t.fixtures.crash(says="Invalid data. Please install the game again", arch="x86"))
+    run(t, without_windows(t, giving_up))
+    report = t.ocx("report", giving_up["id"])
+    for part in (
+        "Its last message: Invalid data. Please install the game again\n", "\nCrash:\n  Calls, the last first: fx-crash",
+        "Its DLLs and Microsoft's: fx-crash\n", "\nInstalls:\n", "Lacks: none\n",
+    ):
+        t.check(part in report, f"{part!r} is not in the report:\n{report}")
+    problem = t.program(giving_up["id"])["problem"]
+    t.check(problem["body"].startswith("Its last message was: “Invalid data. Please install the game again.” "), f"{problem}")
+    nothing_private(t, report)
+    shown = t.ocx("log", giving_up["id"])
+    nothing_private(t, pathlib.Path(shown["path"]).read_text())
 
 
 def nothing_private(t, report):

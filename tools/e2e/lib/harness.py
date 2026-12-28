@@ -44,6 +44,15 @@ def _template_code():
     return code.hexdigest()
 
 
+# What macOS blocks in the threads that the app's core works in. Whatever such a thread starts inherits that, down to the
+# engine, and `ocx` has none of it by itself. So every command begins as if the app had started it.
+BLOCKED_IN_THE_APP = {1, 2, 3, 6, 14, 15, 16, *range(18, 27), *range(28, 32)}
+
+
+def _as_from_the_app():
+    signal.pthread_sigmask(signal.SIG_BLOCK, BLOCKED_IN_THE_APP)
+
+
 class Call:
     """A running command."""
 
@@ -56,7 +65,7 @@ class Call:
         with open(self._folder / "out", "wb") as out, open(self._folder / "err", "wb") as err:
             self.process = subprocess.Popen(
                 command, stdin=subprocess.DEVNULL, stdout=out, stderr=err, cwd=scenario.home,
-                env=scenario.environment,
+                env=scenario.environment, preexec_fn=_as_from_the_app,
             )
         scenario.last_call = self
 

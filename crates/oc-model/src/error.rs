@@ -45,6 +45,8 @@ pub enum Code {
     NoAccess,
     // install
     InstallerFailed,
+    /// It had done its work, but what it wrote to the registry was lost at the end.
+    InstallNotSaved,
     InstallerCancelled,
     NothingInstalled,
     NeedsDriver,

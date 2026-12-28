@@ -15,7 +15,7 @@ use std::{
     fs,
     io::{Read, Write as _},
     path::{Path, PathBuf},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 const FOR_EVER: Duration = Duration::from_secs(365 * 24 * 3600);
@@ -639,6 +639,8 @@ struct Line<'a> {
     t: u64,
     ev: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
+    mark: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pid: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     image: Option<&'a str>,
@@ -720,6 +722,10 @@ fn runner(m: &dyn Machine, args: &[String]) -> Run<u32> {
     let mut main = None;
     let mut result = None;
     let mut next_sign = Instant::now();
+    let run = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| time.as_nanos());
+    let (mut count, mut mark) = (0, String::new());
     loop {
         match job.next(Duration::from_millis(100))? {
             Some(JobEvent::Started { pid, image }) => {
@@ -751,19 +757,31 @@ fn runner(m: &dyn Machine, args: &[String]) -> Run<u32> {
             None => {}
         }
         let Some(code) = result else { continue };
+        let is_time = Instant::now() >= next_sign;
+        if running.is_empty() || is_time {
+            count += 1;
+            mark = format!("{run:x}.{count}");
+            for root in ["HKLM", "HKCU"] {
+                let (key, name) = (format!(r"{root}\Software\Wine\OpenCross"), "Saved".to_owned());
+                let value = Value::Text(mark.clone());
+                let _ = m.registry(Request::Set { key, name, value })?;
+            }
+        }
         if running.is_empty() {
             tell(Line {
                 ev: "end",
+                mark: Some(&mark),
                 code: Some(code),
                 ..Line::default()
             })?;
             return Ok(0);
         }
-        if Instant::now() >= next_sign {
+        if is_time {
             next_sign += Duration::from_secs(1);
             let procs = running.iter().map(|(&pid, image)| Process { pid, image }).collect();
             tell(Line {
                 ev: "alive",
+                mark: Some(&mark),
                 procs: Some(procs),
                 ..Line::default()
             })?;

@@ -44,6 +44,7 @@ fn trial(step: TrialStep, id: FixId, runtime: Option<&str>) -> Trial {
 }
 fn missing(dll: &str) -> StartFailure {
     StartFailure {
+        said: None,
         exception: None,
         place: None,
         cause: Cause::MissingDll {

@@ -128,7 +128,7 @@ import Testing
         let calls: [UiAction: String] = [
             .retry: "retry j same", .showInstaller: "retry j showInstaller", .stopAndContinue: "retry j stopFirst",
             .useLocalFile: "retry j localFile(path: \"/f.exe\")", .removeProgram: "dismissJob j", .dismiss: "dismissJob j",
-            .showLog: "logPath j", .copyReport: "report j", .chooseFile: "inspect /Users/you/Downloads/Paint Setup.exe",
+            .showLog: "logPath j", .copyReport: "report j", .chooseFile: "dismissJob j",
         ]
         let failed = Demo.job("j", "Paint", .failed, message: message)
         let offered = await Fixture(Demo.library(jobs: [failed])).model.buttons(for: message, about: .job("j")).map(\.action)
@@ -140,6 +140,8 @@ import Testing
             await fixture.model.run(action, of: message, about: .job("j"))
             await eventually { fixture.core.calls.last == calls[action] }
             #expect(fixture.model.failure == nil)
+            // Another file may be a folder, an archive or an installer.
+            if action == .chooseFile { #expect(fixture.model.sheet == .whatToAdd) }
         }
     }
 

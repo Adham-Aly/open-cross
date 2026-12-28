@@ -79,6 +79,7 @@ fn a_full_bottle_round_trips() {
 fn what_is_known_about_starts_round_trips() {
     let remedy = |id| Remedy { id, runtime: None };
     let failure = StartFailure {
+        said: None,
         exception: Some(0xc06d_007e),
         place: Some("unityplayer.dll+0x1c2f30".into()),
         cause: Cause::MissingDll {
@@ -106,6 +107,7 @@ fn what_is_known_about_starts_round_trips() {
     });
     round_trip(&StartNotes {
         failure: Some(StartFailure {
+            said: None,
             cause: Cause::Crash,
             ..failure
         }),

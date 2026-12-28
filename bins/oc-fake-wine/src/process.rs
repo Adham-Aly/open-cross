@@ -7,7 +7,20 @@ use std::{
     os::{fd::AsRawFd, unix::ffi::OsStringExt},
     path::{Path, PathBuf},
     ptr,
+    sync::OnceLock,
 };
+
+/// The signals that were blocked when this process was started, which the engine passes on to all its processes and never
+/// changes. Asked for the first time before anything here blocks one.
+pub fn blocked_signals() -> libc::sigset_t {
+    static GIVEN: OnceLock<libc::sigset_t> = OnceLock::new();
+    *GIVEN.get_or_init(|| {
+        let mut given = 0;
+        // SAFETY: only reads the mask of this thread into a local value.
+        unsafe { libc::pthread_sigmask(libc::SIG_BLOCK, ptr::null(), &mut given) };
+        given
+    })
+}
 
 /// The file this process runs, with its real path.
 pub fn own_file() -> Result<PathBuf, String> {
@@ -49,6 +62,7 @@ impl Start<'_> {
         let (args, variables) = (pointers(&args), pointers(&variables));
         let nothing = std::fs::File::options().read(true).write(true).open("/dev/null")?;
         let (mut reader, writer) = io::pipe()?;
+        let signals = blocked_signals();
 
         // SAFETY: between `fork` and `execve` or `_exit` there are only calls that are allowed there; all pointers are to
         // data that lives until the end of this function.
@@ -57,8 +71,6 @@ impl Start<'_> {
             if child == 0 {
                 let pid = libc::fork();
                 if pid == 0 {
-                    let mut signals = 0;
-                    libc::sigemptyset(&mut signals);
                     libc::sigprocmask(libc::SIG_SETMASK, &signals, ptr::null_mut());
                     libc::signal(libc::SIGTERM, libc::SIG_DFL);
                     libc::chdir(folder.as_ptr());

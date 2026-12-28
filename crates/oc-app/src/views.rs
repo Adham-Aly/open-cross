@@ -31,6 +31,7 @@ pub struct UiMessage {
     pub actions: Vec<Action>,
     /// Technical English.
     pub detail: String,
+    /// The log itself. `log_to_show` makes the copy for the person.
     pub log_path: Option<String>,
     /// Names of the files a program lacks.
     pub missing: Vec<String>,
@@ -92,7 +93,7 @@ impl From<&OcError> for UiMessage {
     fn from(e: &OcError) -> Self {
         let mut message = Self::of(e, None);
         if message.actions.contains(&Action::ShowLog) {
-            message.log_path = logging::path().map(path_text);
+            message.log_path = logging::path().as_deref().map(path_text);
         }
         message
     }

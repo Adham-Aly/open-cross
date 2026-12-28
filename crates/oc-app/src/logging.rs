@@ -1,12 +1,13 @@
 //! `logs/app.log`: what the app did, one line per event. At 5 MB it becomes `app.old.log`.
 
 use crate::failure::io_error;
+use oc_bottles::safe_fs;
 use oc_model::{Layout, Result};
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, Read, Seek, Write},
     os::unix::fs::MetadataExt,
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{
         Mutex, OnceLock,
         atomic::{AtomicBool, Ordering},
@@ -14,7 +15,7 @@ use std::{
 };
 
 const LIMIT: u64 = 5_000_000;
-static PATH: OnceLock<PathBuf> = OnceLock::new();
+static LAYOUT: OnceLock<Layout> = OnceLock::new();
 static STOPPED: AtomicBool = AtomicBool::new(false);
 
 /// Sends the events of this process to the log. Later calls change nothing.
@@ -23,7 +24,7 @@ pub(crate) fn start(l: &Layout) -> Result<()> {
     fs::create_dir_all(&folder).map_err(|e| io_error("create", &folder, e))?;
     let path = folder.join("app.log");
     let log = Log::open(path.clone()).map_err(|e| io_error("open", &path, e))?;
-    let _ = PATH.set(path);
+    let _ = LAYOUT.set(l.clone());
     let subscriber = tracing_subscriber::fmt()
         .with_writer(Mutex::new(log))
         .with_ansi(false)
@@ -42,6 +43,7 @@ pub(crate) fn stop() {
 /// Takes every line out of our own logs that names one of these `words`: they are about a program that is deleted, and nothing of
 /// it may remain. What another process writes in this very moment can get lost.
 pub(crate) fn forget(l: &Layout, words: &[String]) -> Result<()> {
+    let copies = safe_fs::remove_tree(&l.shown_logs());
     let words: Vec<String> = words
         .iter()
         // A name such as "Go" is in every other line, and its lines have the ID as well.
@@ -70,7 +72,7 @@ pub(crate) fn forget(l: &Layout, words: &[String]) -> Result<()> {
             file.write_all(kept.as_bytes()).map_err(failed)?;
         }
     }
-    Ok(())
+    copies
 }
 
 fn has_word(line: &str, word: &str) -> bool {
@@ -81,9 +83,12 @@ fn has_word(line: &str, word: &str) -> bool {
     line.match_indices(word).any(ends)
 }
 
-/// Where it is, once the service has begun.
-pub(crate) fn path() -> Option<&'static Path> {
-    PATH.get().map(PathBuf::as_path)
+/// Where our logs are, once the service has begun.
+pub(crate) fn layout() -> Option<&'static Layout> {
+    LAYOUT.get()
+}
+pub(crate) fn path() -> Option<PathBuf> {
+    layout().map(|l| l.own_logs().join("app.log"))
 }
 
 struct Log {

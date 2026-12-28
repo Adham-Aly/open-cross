@@ -595,6 +595,11 @@ void uniffi_opencross_ffi_fn_func_forget_preferences(RustCallStatus *_Nonnull ou
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPENCROSS_FFI_FN_FUNC_LOG_TO_SHOW
+#define UNIFFI_FFIDEF_UNIFFI_OPENCROSS_FFI_FN_FUNC_LOG_TO_SHOW
+RustBuffer uniffi_opencross_ffi_fn_func_log_to_show(RustBuffer log, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPENCROSS_FFI_FN_FUNC_SUPPORTED_TYPES
 #define UNIFFI_FFIDEF_UNIFFI_OPENCROSS_FFI_FN_FUNC_SUPPORTED_TYPES
 RustBuffer uniffi_opencross_ffi_fn_func_supported_types(RustCallStatus *_Nonnull out_status
@@ -864,6 +869,12 @@ void ffi_opencross_ffi_rust_future_complete_void(uint64_t handle, RustCallStatus
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPENCROSS_FFI_CHECKSUM_FUNC_FORGET_PREFERENCES
 #define UNIFFI_FFIDEF_UNIFFI_OPENCROSS_FFI_CHECKSUM_FUNC_FORGET_PREFERENCES
 uint16_t uniffi_opencross_ffi_checksum_func_forget_preferences(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPENCROSS_FFI_CHECKSUM_FUNC_LOG_TO_SHOW
+#define UNIFFI_FFIDEF_UNIFFI_OPENCROSS_FFI_CHECKSUM_FUNC_LOG_TO_SHOW
+uint16_t uniffi_opencross_ffi_checksum_func_log_to_show(void
     
 );
 #endif

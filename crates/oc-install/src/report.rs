@@ -22,6 +22,7 @@ struct Line {
     #[serde(default)]
     t: u64,
     ev: String,
+    mark: Option<String>,
     code: Option<u32>,
     #[serde(default)]
     main: bool,
@@ -46,6 +47,8 @@ pub(crate) struct Facts {
     pub ended: bool,
     /// The programs that go on, once there have been nothing but installed programs for some time.
     pub launched: Vec<String>,
+    /// What the runner has left in the registry before it said the last of this.
+    pub mark: Option<String>,
     since: Option<u64>,
     /// Since when only helpers of the engine are left.
     idle_since: Option<u64>,
@@ -58,6 +61,9 @@ impl Facts {
         let Ok(line) = serde_json::from_slice::<Line>(line) else {
             return;
         };
+        if line.mark.is_some() {
+            self.mark = line.mark;
+        }
         match line.ev.as_str() {
             "exit" if line.main => self.exit = line.code.or(self.exit),
             "failed" => self.not_started = line.error.or(Some(0)),

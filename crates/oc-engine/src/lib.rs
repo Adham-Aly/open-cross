@@ -16,6 +16,7 @@ mod template;
 pub mod visual_cpp;
 mod window;
 
+pub use registry::has_saved;
 pub use releases::{
     IDENTITY, Release, engine_id, has_alternative_graphics, has_visual_cpp, is_newer, is_newest_of_its_macos, release,
     releases, runs_here,
@@ -36,6 +37,8 @@ use std::{
 
 /// How long an ordinary stop may take. It takes a moment, but the Mac can be very busy.
 const STOP_LIMIT: Duration = Duration::from_secs(20);
+/// And one after which the registry is to be kept.
+const SAVE_LIMIT: Duration = Duration::from_secs(60);
 
 /// Where Wine keeps the sockets and locks of its servers: `/private/tmp/.wine-<uid>`.
 pub fn server_base() -> PathBuf {

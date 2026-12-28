@@ -140,7 +140,7 @@ pub(crate) fn run(
     cx: &Context<'_>,
     job: &JobFile,
     b: &BottleFile,
-    files: Vec<SetUpFile>,
+    files: &[SetUpFile],
     program: ProgramId,
     log: &mut JobLog,
 ) -> Result<Ran> {
@@ -151,7 +151,7 @@ pub(crate) fn run(
     };
     let mut first_failure = None;
     let count = files.len();
-    for (number, file) in files.into_iter().enumerate() {
+    for (number, file) in files.iter().enumerate() {
         cx.cancel.check()?;
         let words = match count {
             1 => format!("Running {}", file.name),
@@ -159,7 +159,7 @@ pub(crate) fn run(
         };
         cx.sink
             .update(JobState::Installing, Some(number as f64 / count as f64), &words);
-        match run_one(cx, b, job.to_tree, &file, log) {
+        match run_one(cx, b, job.to_tree, file, log) {
             Ok(launched) => {
                 ran.launched.extend(launched);
                 let kind = match file.does {
@@ -168,18 +168,17 @@ pub(crate) fn run(
                 };
                 ran.additions.push(Addition {
                     kind,
-                    ..component(job, file.title, Some(program), AddedBy::Person)
+                    ..component(job, file.title.clone(), Some(program), AddedBy::Person)
                 });
             }
-            // Nothing can be built on a tree in which something still runs, and the others would not fit on the disk either.
-            Err(e) if matches!(e.code, Code::DidNotStop | Code::Cancelled | Code::DiskFull) => return Err(e),
+            Err(e) if runtime::ends_all(e.code) => return Err(e.with("name", &file.name)),
             Err(e) => {
                 log.line(format_args!("{}: {e}", file.name));
                 ran.failed.push(Failed {
                     name: file.name.clone(),
                     code: e.code,
                 });
-                first_failure.get_or_insert(e.with("name", file.name));
+                first_failure.get_or_insert(e.with("name", &file.name));
             }
         }
     }
@@ -206,7 +205,7 @@ fn run_one(cx: &Context<'_>, b: &BottleFile, tree: u32, file: &SetUpFile, log: &
     let (family, silent) = match &file.does {
         Does::Component(known) => {
             let known = Redistributable { path, ..known.clone() };
-            return runtime::run_brought(cx, b, tree, &known, log).map(|()| Vec::new());
+            return runtime::run_picked(cx, b, tree, &known, log).map(|()| Vec::new());
         }
         Does::Runs { family, silent } => (*family, *silent),
     };

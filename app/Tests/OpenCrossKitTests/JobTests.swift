@@ -27,13 +27,14 @@ import Testing
         #expect(fixture.model.buttons(for: message, about: .job("j")).map(\.action) == [.dismiss])
     }
 
-    @Test func aLogNamedInTheMessageIsOpenedDirectly() async {
+    @Test func ofALogNamedInTheMessageACopyIsOpened() async {
         let fixture = await Fixture()
         var message = Demo.message("engine-blocked", "", "", [.showLog, .dismiss])
         #expect(fixture.model.buttons(for: message, about: .engine).map(\.action) == [.dismiss])
         message.logPath = "/logs/engine.log"
         #expect(fixture.model.buttons(for: message, about: .engine).map(\.action) == [.showLog, .dismiss])
         await fixture.model.run(.showLog, of: message, about: .engine)
+        #expect(fixture.core.calls.last == "logToShow /logs/engine.log")
         #expect(fixture.desktop.actions == [.openLog("/logs/engine.log")])
     }
 

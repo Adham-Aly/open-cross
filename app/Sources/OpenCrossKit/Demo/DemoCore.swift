@@ -503,6 +503,7 @@ actor DemoCore: CoreClient {
 
     func undoFixes(program: String) async throws { try change(program) { $0.fixes = [] } }
     func logPath(program: String) async throws -> String? { "/Users/you/Library/Logs/OpenCross/\(program).log" }
+    func logToShow(_ log: String) async throws -> String { log }
     func report(program: String) async throws -> String {
         guard let name = state.jobs.first(where: { $0.id == program })?.title ?? state.programs.first(where: { $0.id == program })?.name
         else { throw notFound(program) }

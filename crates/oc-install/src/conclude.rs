@@ -138,7 +138,7 @@ fn plan_file(l: &Layout, job: JobId) -> PathBuf {
 pub(crate) fn conclude(cx: &Context<'_>, job: &mut JobFile, facts: &Facts) -> Result<Installed> {
     enter(cx, job, JobState::Installed, "Finishing")?;
     let tree = cx.tree(job);
-    cx.stop_saved(&tree)?;
+    cx.stop_saved(&tree, None)?;
     let b = cx.store.load(job.bottle)?;
     let mut log = JobLog::open(&cx.layout, job.id);
     let (mut plan, main) = decide(cx, job, &b, facts)?;
@@ -162,7 +162,7 @@ pub(crate) fn conclude(cx: &Context<'_>, job: &mut JobFile, facts: &Facts) -> Re
     // The bottle's own drives again, without the install source.
     fault::point()?;
     cx.engine.apply_settings(&b, job.to_tree)?;
-    cx.stop_saved(&tree)?;
+    cx.stop_saved(&tree, None)?;
     fault::point()?;
     files::write(&plan_file(&cx.layout, job.id), &plan)?;
     // Otherwise a power failure could leave a live tree whose files are still empty.

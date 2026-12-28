@@ -57,11 +57,12 @@ pub struct Failure<'a> {
     pub known: Option<Cause>,
 }
 
-fn plain(cause: Cause) -> StartFailure {
+fn plain(cause: Cause, logs: &[&Path]) -> StartFailure {
     StartFailure {
         exception: None,
         place: None,
         cause,
+        said: oc_recover::said(logs),
     }
 }
 
@@ -136,12 +137,12 @@ impl Recovery {
         let (bottle, program) = self.load()?;
         let evidence = Evidence::of(&self.layout, &bottle, &program);
         let why = match &f.known {
-            Some(cause) => Some(plain(cause.clone())),
+            Some(cause) => Some(plain(cause.clone(), f.logs)),
             None => oc_recover::cause(f.logs, &evidence, f.not_loaded),
         };
         let why = match why {
             Some(why) if f.certain || why.cause != Cause::Crash => why,
-            None if f.certain => plain(Cause::Crash),
+            None if f.certain => plain(Cause::Crash, f.logs),
             _ => return Ok(None),
         };
         Ok(Some(Case {
@@ -270,7 +271,7 @@ impl Recovery {
             if let Some(tried) = tried.filter(|r| !s.failed.contains(r)) {
                 s.failed.push(tried.clone());
             }
-            s.wish = self.may_help((&b, &p), s, &plain(cause), &evidence, logs);
+            s.wish = self.may_help((&b, &p), s, &plain(cause, logs), &evidence, logs);
             tracing::info!("{} is to try {:?} the next time", p.id, s.wish);
         })?;
         self.write_rules();

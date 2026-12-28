@@ -19,12 +19,18 @@
  *   {"t":385,"ev":"exit","pid":240,"code":3010,"main":true}                  "main" is true for the command itself.
  *                                                                            "code" is left out when it is unknown,
  *                                                                            which cannot happen for the main process
- *   {"t":386,"ev":"alive","procs":[{"pid":252,"image":"C:\\...\\app.exe"}]}  who is left when the command has ended, then
+ *   {"t":386,"ev":"alive","mark":"1dc7f0a1.1","procs":[{"pid":252,"image":"C:\\...\\app.exe"}]}
+ *                                                                            who is left when the command has ended, then
  *                                                                            again every second
- *   {"t":2901,"ev":"end","code":3010}                                        all have ended; the command's exit code
+ *   {"t":2901,"ev":"end","mark":"1dc7f0a1.4","code":3010}                    all have ended; the command's exit code
  *   {"t":0,"ev":"failed","error":740}                                        the command could not be started. Wine gives
  *                                                                            error 2 for a program whose path is longer
  *                                                                            than 259 characters
+ *
+ * "mark" is what the value Saved in Software\Wine\OpenCross says since just before the line, below HKEY_LOCAL_MACHINE and
+ * below HKEY_CURRENT_USER. Wine's server keeps the registry in memory and writes each part as a whole: when this mark, or one
+ * with a higher number after the dot, is in both files, so is everything that was written before the line. It is left out when
+ * the registry did not take it.
  *
  * Exit code: 0 when "end" was written, 1 for "failed", 2 for a bad job file or a report that cannot be written.
  *
@@ -291,6 +297,26 @@ static BOOL compare_with_job(HANDLE job)
     return empty;
 }
 
+/* Leaves a new mark in the registry and names it in the line that was begun. It is in the engine's own key, because every
+ * other key is taken for something that a program has saved. */
+static void put_mark(void)
+{
+    static const HKEY parts[] = { HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER };
+    static FILETIME run;
+    static unsigned count;
+    wchar_t mark[32];
+    if (!count) GetSystemTimeAsFileTime(&run);
+    int length = swprintf(mark, 32, L"%lx%08lx.%u", run.dwHighDateTime, run.dwLowDateTime, ++count);
+    for (size_t i = 0; i < sizeof parts / sizeof parts[0]; i++) {
+        LSTATUS error = RegSetKeyValueW(parts[i], L"Software\\Wine\\OpenCross", L"Saved", REG_SZ, mark, (DWORD)(length + 1) * sizeof *mark);
+        if (error) {
+            fprintf(stderr, "oc-runner: the registry takes no mark (error %ld)\n", error);
+            return;
+        }
+    }
+    putf(",\"mark\":\"%ls\"", mark);
+}
+
 static BOOL any_runs(void)
 {
     for (size_t i = 0; i < process_count; i++)
@@ -302,6 +328,7 @@ static void report_alive(void)
 {
     BOOL any = FALSE;
     begin_line("alive");
+    put_mark();
     putf(",\"procs\":[");
     for (size_t i = 0; i < process_count; i++) {
         if (processes[i].exited) continue;
@@ -597,6 +624,7 @@ int wmain(int argc, wchar_t **argv)
     DWORD code = 0;
     GetExitCodeProcess(main_process.hProcess, &code);
     begin_line("end");
+    put_mark();
     putf(",\"code\":%lu", code);
     end_line();
     return EXIT_REPORTED;

@@ -203,7 +203,15 @@ fn a_failed_job_can_be_tried_again() {
     assert_eq!((job.phase, code(&job)), (JobPhase::Failed, "installer-failed"));
     let message = job.message.unwrap();
     assert!(message.body.contains("error 5"), "{}", message.body);
-    assert_eq!(message.log_path, s.app.log_path(&id).unwrap());
+    // What is opened for the person can be handed on: the log itself names their home folder.
+    let read = |log: &str| fs::read_to_string(log).unwrap();
+    let home = s.home.path().to_str().unwrap();
+    let shown = s.app.log_path(&id).unwrap().unwrap();
+    assert!(read(&message.log_path.unwrap()).contains(home));
+    assert!(
+        read(&shown).contains("\nended: exit code 5") && !read(&shown).contains(home),
+        "{shown}"
+    );
     let report = s.app.report(&id).unwrap();
     assert!(
         report.contains("installer-failed") && !report.contains(s.home.path().to_str().unwrap()),

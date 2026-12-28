@@ -57,27 +57,38 @@ impl<'a> Context<'a> {
         }
     }
 
-    /// The same for a tree that is to be kept. Fails when what the installer wrote to the registry may be missing in it.
-    pub fn stop_saved(&self, tree: &Path) -> Result<()> {
-        self.stop_whole(tree, Code::InstallerFailed)
+    /// The same for a tree that is to be kept. Fails when what the installer wrote to the registry may be missing in it. `mark`
+    /// is the last that `oc-runner.exe` has left there: how the server ended does not matter when the files hold it.
+    pub fn stop_saved(&self, tree: &Path, mark: Option<&str>) -> Result<()> {
+        let went = self.engine.stop_and_save(tree, SAVE_LIMIT)?;
+        let is_saved = match mark {
+            Some(mark) => oc_engine::has_saved(tree, mark)?,
+            None => went,
+        };
+        if is_saved {
+            return Ok(());
+        }
+        let detail = match went {
+            true => "the engine's server ended without saving the registry",
+            false => "the engine had to be killed before it saved the registry",
+        };
+        Err(OcError::new(Code::InstallNotSaved, detail))
     }
     /// The same for the live tree before anything is copied out of it.
     pub fn stop_live(&self, b: &BottleFile) -> Result<()> {
         let tree = self.layout.tree(b.id, b.live_tree);
         match oc_bottles::safe_fs::metadata(&tree)? {
-            Some(_) => self.stop_whole(&tree, Code::SettingsNotSaved),
-            None => Ok(()),
+            Some(_) => self.engine.stop_and_save(&tree, SAVE_LIMIT),
+            None => Ok(true),
         }
-        .map_err(|e| e.with("name", &b.name))
-    }
-    fn stop_whole(&self, tree: &Path, otherwise: Code) -> Result<()> {
-        match self.engine.stop_and_save(tree, SAVE_LIMIT)? {
+        .and_then(|went| match went {
             true => Ok(()),
             false => Err(OcError::new(
-                otherwise,
+                Code::SettingsNotSaved,
                 "the engine had to be killed before it saved the registry",
             )),
-        }
+        })
+        .map_err(|e| e.with("name", &b.name))
     }
 
     /// The bottle, for a change to its trees. The caller holds its lock. Earlier saves that were just being brought back come first:

@@ -55,7 +55,10 @@ extension AppModel {
     }
 
     func run(_ action: UiAction, of message: UiMessage, about subject: Subject) async {
-        if action == .showLog, let log = message.logPath { return desktop.openLog(log) }
+        if action == .showLog, let log = message.logPath {
+            await perform(subject) { [self] in desktop.openLog(try await core.logToShow(log)) }
+            return
+        }
         if action == .updateMac { return desktop.openSoftwareUpdate() }
         switch subject {
         case .job(let id): if let job = job(id) { await run(action, about: job) }

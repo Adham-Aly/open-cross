@@ -50,6 +50,7 @@ This also tries the login. Without the issuer ID, Apple answers a team key with 
   security import DeveloperIDG2CA.cer -k ~/Library/Keychains/login.keychain-db
   ```
 - **No certificate and no login are found, though both are there.** `tools/env.sh` changes `HOME`, and macOS looks for the keychain in it. Run the commands above in a shell without `env.sh`. The scripts use the real home folder for them.
+- **The certificate is found and the login is not, though it was there before.** The screen of the Mac is locked. macOS hands out the login only while it is unlocked, so leave it unlocked until `make.sh` has finished.
 - **Signing seems to hang.** macOS can ask in a window whether `codesign` may use the key. Somebody has to type the password of the Mac there. With Always Allow it does not ask again.
 - **Apple does not accept the app.** `make.sh` shows Apple's reasons. Correct them and run it again.
 - **Apple takes long.** The ID of the submission is in the output: `xcrun notarytool info <ID> --keychain-profile "OpenCross"`.

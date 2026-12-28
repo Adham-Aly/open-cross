@@ -47,6 +47,18 @@ pub(crate) struct Prepared {
     _disc: Option<Mounted>,
 }
 
+impl Prepared {
+    /// Is it Windows commands that nobody has to answer, so that they can be run again?
+    pub fn runs_by_itself(&self) -> bool {
+        match &self.work {
+            Work::Run { silent, .. } => *silent,
+            Work::SetUp { .. } => self.origin.silent,
+            Work::Add { .. } | Work::Components { .. } => true,
+            Work::Place { .. } | Work::Put { .. } | Work::Complete { .. } | Work::TakeOut { .. } => false,
+        }
+    }
+}
+
 pub(crate) enum Work {
     /// Run an installer.
     Run {

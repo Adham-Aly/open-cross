@@ -127,6 +127,7 @@ extension DemoState {
         DemoState(name: "inspector-missing-setups", library: with(Demo.missingFileWithSetups)) { $0.showDetails(of: Demo.rally.id) },
         DemoState(name: "inspector-debug", library: with(Demo.needsDebugFiles)) { $0.showDetails(of: Demo.rally.id) },
         DemoState(name: "inspector-did-not-start", library: with(Demo.didNotStart)) { $0.showDetails(of: Demo.rally.id) },
+        DemoState(name: "inspector-did-not-start-said", library: with(Demo.didNotStartAndSaidWhy)) { $0.showDetails(of: Demo.rally.id) },
         DemoState(name: "inspector-needs-component", library: with(Demo.needsComponent)) { $0.showDetails(of: Demo.rally.id) },
         DemoState(name: "inspector-no-picture", library: Demo.library(emptyWindow)) { $0.showDetails(of: Demo.rally.id) },
         DemoState(name: "inspector-not-responding", library: Demo.library(stuck)) { $0.showDetails(of: Demo.rally.id) },

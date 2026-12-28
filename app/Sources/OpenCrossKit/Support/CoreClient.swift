@@ -83,7 +83,10 @@ protocol CoreClient: Sendable {
     func nextFix(program: String) async throws -> FixOffer?
     func applyFix(program: String, fix: String) async throws -> String?
     func undoFixes(program: String) async throws
+    /// A copy to show, without the names of the person and the Mac.
     func logPath(program: String) async throws -> String?
+    /// The same of the log that a message names. Also when the core could not begin.
+    func logToShow(_ log: String) async throws -> String
     func report(program: String) async throws -> String
 
     // Advanced.

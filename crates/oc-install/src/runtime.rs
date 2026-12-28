@@ -272,6 +272,44 @@ pub(crate) fn run_brought(
     run_step(cx, b, tree, &r.name, &file, &r.commands, log)
 }
 
+/// The same for one that a person has picked. One that fails by itself may have been damaged on its way or be too old, so the
+/// same component comes from Microsoft then.
+pub(crate) fn run_picked(
+    cx: &Context<'_>,
+    b: &BottleFile,
+    tree: u32,
+    r: &Redistributable,
+    log: &mut JobLog,
+) -> Result<()> {
+    let Err(failed) = run_brought(cx, b, tree, r, log) else {
+        return Ok(());
+    };
+    let Some(ours) = oc_help::runtime(&r.component).filter(|_| failed.code == Code::InstallerFailed) else {
+        return Err(failed);
+    };
+    log.line(format_args!(
+        "{} {}: {failed}. Now the one from {}",
+        r.name, r.version, ours.source
+    ));
+    let files = fetch(cx, &ours, JobState::Installing);
+    match files.and_then(|files| add(cx, b, tree, &ours, &files, log)) {
+        Err(e) if !ends_all(e.code) => {
+            log.line(format_args!("{}: {e}", ours.name));
+            Err(failed)
+        }
+        done => done,
+    }
+}
+
+/// After such a failure of one installer the others need not begin. Nothing can be built on a tree in which something still
+/// runs or whose registry does not fit its files, and they would not fit on the disk either.
+pub(crate) fn ends_all(code: Code) -> bool {
+    matches!(
+        code,
+        Code::DidNotStop | Code::InstallNotSaved | Code::Cancelled | Code::DiskFull
+    )
+}
+
 /// Those of the given installers that a program needs, or all that are for programs like it when it needs none of them.
 /// Returns the names of what was added.
 pub(crate) fn add_given(
@@ -311,9 +349,9 @@ pub(crate) fn add_given(
     for r in fitting {
         cx.sink
             .update(JobState::Installing, None, &format!("Adding {}", r.name));
-        match run_brought(cx, b, tree, r, log) {
+        match run_picked(cx, b, tree, r, log) {
             Ok(()) => added.push(r.name.clone()),
-            Err(e) if matches!(e.code, Code::DidNotStop | Code::Cancelled) => return Err(e),
+            Err(e) if ends_all(e.code) => return Err(e),
             Err(e) => {
                 log.line(format_args!("{} {}: {e}", r.name, r.version));
                 failure = Some(e);

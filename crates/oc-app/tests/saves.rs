@@ -109,6 +109,7 @@ fn nothing_of_a_deleted_program_stays_and_nothing_else_changes() {
     let p = played(&s);
     let mut running = s.session(&p);
     running.ends(Outcome::Crashed);
+    assert!(s.app.log_path(&p.id).unwrap().is_some());
     s.app.duplicate(&p.id).unwrap();
     let copy = s.programs().into_iter().find(|c| c.name == "Fx copy").unwrap();
     let id = p.bottle.clone();

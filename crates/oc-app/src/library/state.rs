@@ -484,7 +484,10 @@ impl State {
             (known, _) => k.after_a_fix(e, known.unwrap_or_else(|| OcError::new(code, ""))),
         };
         let log = Some(first.log.as_path()).filter(|p| p.is_file());
-        let error = named(error, &e.name);
+        let mut error = named(error, &e.name);
+        if let Some(said) = why.and_then(|why| why.said.as_deref()) {
+            error = error.with("said", said);
+        }
         let mut message = UiMessage::of(&error, log);
         if error.code == Code::WrongKindOfFile {
             // Its message in a job that adds a file has no use for these.

@@ -95,6 +95,7 @@ fn a_file_that_does_not_help_a_program_that_lacks_another() {
     failed.file.start = StartNotes {
         opening: 7,
         failure: Some(StartFailure {
+            said: None,
             exception: None,
             place: None,
             cause: Cause::MissingDll {
@@ -390,6 +391,7 @@ fn an_installer_for_a_program_that_lacks_something_opens_it() {
 
     let mut failed = s.session(&p);
     failed.file.start.failure = Some(StartFailure {
+        said: None,
         exception: None,
         place: None,
         cause: Cause::MissingDll {

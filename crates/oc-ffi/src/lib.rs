@@ -644,6 +644,13 @@ pub fn supported_types() -> Vec<String> {
     oc_app::supported_types().map(str::to_owned).collect()
 }
 
+/// A copy of the log that `UiMessage.log_path` names, for the person: without their name, that of the Mac, and passwords. Also
+/// when the core could not be created. Reads the whole log, so not on the main thread.
+#[uniffi::export]
+pub fn log_to_show(log: String) -> Result<String, CoreError> {
+    Ok(oc_app::log_to_show(&log)?)
+}
+
 #[derive(uniffi::Object)]
 pub struct CoreApi {
     app: oc_app::App,
@@ -862,7 +869,7 @@ impl CoreApi {
     pub fn undo_fixes(&self, program: String) -> Result<(), CoreError> {
         Ok(self.app.undo_fixes(&program)?)
     }
-    /// Program or job ID.
+    /// Program or job ID. A copy for the person, like that of `log_to_show`.
     pub fn log_path(&self, program: String) -> Result<Option<String>, CoreError> {
         Ok(self.app.log_path(&program)?)
     }

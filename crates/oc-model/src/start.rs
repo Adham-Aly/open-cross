@@ -14,6 +14,9 @@ pub struct StartFailure {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<String>,
     pub cause: Cause,
+    /// The last message that a program of the session has shown in a window of its own, as one line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub said: Option<String>,
 }
 /// DLLs are in lower case, `.dll` included. `needed_by` is the file that asked, when that is known.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

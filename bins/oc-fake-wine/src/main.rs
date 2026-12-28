@@ -26,6 +26,7 @@ const NOT_OPENED: u8 = 53;
 const WRONG_USAGE: u8 = 64;
 
 fn main() -> ExitCode {
+    process::blocked_signals();
     let mut args = env::args();
     let me = args.next().unwrap_or_default();
     let args: Vec<_> = args.collect();

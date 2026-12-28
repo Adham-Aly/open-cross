@@ -49,7 +49,7 @@ const MANY_MISSING: &str = "{file} and {others} more did not come with it. It ne
 
 /// The words for `code`, with `params` filled in. Without a value, `{name}` reads "this program", and a sentence
 /// with any other missing value is left out. `bottle-busy` takes `file` when something is to be added. `engine-missing` takes `newer` when an earlier one is there. `missing-file` takes `count` when it is about several, and `others` for those
-/// that `file` does not name.
+/// that `file` does not name. `installer-failed` takes `program` when it was to help that one. `said` is what a program that ended badly has told the person last.
 pub fn message(code: Code, params: &BTreeMap<String, String>) -> Message {
     let (mut title, mut body, actions) = template(code);
     if code == Code::BottleBusy && params.contains_key("file") {
@@ -75,9 +75,23 @@ pub fn message(code: Code, params: &BTreeMap<String, String>) -> Message {
     } else if code == Code::StartStalled && !params.contains_key("tried") {
         body = "Nothing has happened for some minutes. You can keep waiting or open it again.";
     }
+    let mut body = fill(body, params);
+    let is_bad_end = matches!(
+        code,
+        Code::NoWindow | Code::Crashed | Code::DidNotStart | Code::NoFixHelped | Code::WrongProgram
+    );
+    // What the program itself had to say helps more than anything that can be said about it.
+    if let Some(said) = params.get("said").filter(|_| is_bad_end) {
+        let stop = if said.ends_with(['.', '!', '?', '…']) {
+            ""
+        } else {
+            "."
+        };
+        body = format!("Its last message was: “{said}{stop}” {body}");
+    }
     Message {
         title: fill(title, params),
-        body: fill(body, params),
+        body,
         actions: actions.to_vec(),
     }
 }
@@ -95,7 +109,7 @@ pub fn note(code: Code, params: &BTreeMap<String, String>) -> Message {
         body: "Its installer reported a problem, but the program is there. Try it. If it does not work, remove it and install \
                it again."
             .into(),
-        actions: vec![Action::ShowLog, Action::Dismiss],
+        actions: vec![Action::CopyReport, Action::ShowLog, Action::Dismiss],
     }
 }
 
@@ -332,8 +346,14 @@ fn template(code: Code) -> (&'static str, &'static str, &'static [Action]) {
         ),
         Code::InstallerFailed => (
             "{name} was not installed",
-            "Its installer stopped with error {exit}. Nothing was changed.",
-            &[ShowInstaller, Retry, ShowLog],
+            "Its installer stopped with error {exit}. Nothing was changed. {program} may work without it, so you can open it all the same.",
+            &[ShowInstaller, Retry, CopyReport, ShowLog],
+        ),
+        Code::InstallNotSaved => (
+            "{name} was not installed",
+            "Its installer finished, but not everything it had set up was saved. So all of it was taken back, and nothing was \
+             changed. Restart your Mac, then try again.",
+            &[Retry, CopyReport, ShowLog],
         ),
         Code::InstallerCancelled => ("Installation canceled", "Nothing was changed.", &[Retry, Dismiss]),
         Code::NothingInstalled => (
@@ -376,7 +396,7 @@ fn template(code: Code) -> (&'static str, &'static str, &'static [Action]) {
         Code::SetupIncomplete => (
             "Part of the set-up did not work",
             "{file} reported a problem. Everything else ran. If {name} works, nothing is left to do.",
-            &[RunSetupFiles, ShowLog, Dismiss],
+            &[RunSetupFiles, CopyReport, ShowLog, Dismiss],
         ),
         Code::DownloadFailed => (
             "{name} could not be downloaded",

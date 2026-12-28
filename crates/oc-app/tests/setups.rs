@@ -54,6 +54,31 @@ fn set_up_files_run_together_and_then_the_program_opens() {
     assert_eq!(s.opened.lock().unwrap().len(), 1, "it opens by itself");
     let run: Vec<bool> = s.app.setup_files(&p.id).unwrap().iter().map(|f| f.was_run).collect();
     assert_eq!(run, [false, true]);
+
+    // Whoever helps sees what was tried, also when the first one worked and a later one did not.
+    s.session(&p).ends(Outcome::Crashed);
+    wait_until("the end", LONG, || s.program(&p.id).problem.is_some());
+    let failed = s.ended(&s.app.run_setup_files(&p.id, &paths[..1]).unwrap());
+    let message = failed.message.unwrap();
+    assert_eq!(message.title, "PhysX_setup.exe was not installed");
+    assert!(
+        message
+            .body
+            .ends_with("Rocket may work without it, so you can open it all the same."),
+        "{message:?}"
+    );
+    let report = s.app.report(&p.id).unwrap();
+    let installs = report.split("\nInstalls:\n").nth(1).unwrap();
+    let installs = installs.split("\n\n").next().unwrap();
+    for wanted in [
+        "  Rocket from Rocket\n",
+        "PhysX_setup.exe: InstallerFailed: ",
+        "oalinst.exe",
+        "ended: exit code 5",
+    ] {
+        assert!(installs.contains(wanted), "{wanted:?} is missing in\n{report}");
+    }
+    assert!(!report.contains(s.home.path().to_str().unwrap()), "{report}");
 }
 
 /// The person chose a launcher that ends at once.

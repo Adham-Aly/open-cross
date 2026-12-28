@@ -18,7 +18,7 @@ struct ProblemText: View {
     var body: some View {
         let buttons = model.buttons(for: message, about: subject)
         // A report helps where nothing else does. Elsewhere it is a link like the log.
-        let hasBetter = message.actions.contains { [.addFile, .stop, .runSetupFiles, .chooseProgram, .useLocalFile].contains($0) } || tone != .fault
+        let hasBetter = message.actions.contains { [.addFile, .stop, .runSetupFiles, .chooseProgram, .useLocalFile, .showInstaller].contains($0) } || tone != .fault
         let links = buttons.filter { $0.action == .showLog || $0.action == .copyReport && hasBetter }
         // Files that are known by name have a place of their own.
         let answers = buttons.filter { !links.contains($0) && $0.action != .dismiss && ($0.action != .addFile || message.missing.isEmpty) }

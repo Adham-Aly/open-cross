@@ -45,6 +45,9 @@ pub fn read_plan(support: &Path, path: &Path) -> Result<LaunchPlan> {
 /// Turns the sandbox on and replaces this process with the engine. Standard input and output pass through; nothing else does.
 /// Returns only on failure, and then the sandbox may already be on.
 pub fn become_engine(plan: &LaunchPlan) -> OcError {
+    if let Err(e) = hear_all_signals() {
+        return e;
+    }
     if let Err(e) = keep_only_standard_files() {
         return e;
     }
@@ -65,6 +68,27 @@ pub fn become_engine(plan: &LaunchPlan) -> OcError {
         _ => Code::Internal,
     };
     OcError::new(code, format!("cannot start {}", plan.program.display())).caused_by(error)
+}
+
+/// The app works in threads for which macOS blocks most signals, and whatever is started from one inherits that. The engine
+/// never looks at it: its server would not hear that it has to save the registry and go, and its programs would not hear the
+/// server.
+fn hear_all_signals() -> Result<()> {
+    let mut none = 0;
+    // SAFETY: plain system calls on a local value. SIGUSR2 is the last signal. Two can never be ignored: that error does not
+    // matter.
+    let done = unsafe {
+        (1..=libc::SIGUSR2).for_each(|signal| {
+            libc::signal(signal, libc::SIG_DFL);
+        });
+        libc::sigemptyset(&mut none);
+        libc::pthread_sigmask(libc::SIG_SETMASK, &none, std::ptr::null_mut())
+    };
+    match done {
+        0 => Ok(()),
+        error => Err(OcError::new(Code::Internal, "cannot let the engine hear signals")
+            .caused_by(std::io::Error::from_raw_os_error(error))),
+    }
 }
 
 /// Files somebody else opened before us must not reach a Windows program: it could use them past its sandbox.

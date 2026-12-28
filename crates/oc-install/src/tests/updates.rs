@@ -301,27 +301,86 @@ impl Engine for Unsaved<'_> {
     }
 }
 
+/// The server had to be killed, but by then it had written everything. That is no reason to install all of it again.
 #[test]
-fn a_tree_that_may_lack_parts_of_its_registry_is_not_committed() {
+fn what_is_in_the_registry_counts_however_the_engine_ended() {
     let bench = Bench::new();
     let services = Services {
         engine: &Unsaved {
             engine: &bench.engine,
-            after: None,
+            after: Some(r"C:\opencross\oc-runner.exe"),
         },
         ..bench.services()
     };
     let cx = Context::new(&services, &bench.sink, &bench.cancel, &bench.host);
-    let install = |bottle| transaction::install(&cx, &bench.request(&app(), bottle));
-    assert_eq!(install(None).unwrap_err().code, Code::InstallerFailed);
+    transaction::install(&cx, &bench.request(&app(), None)).unwrap();
+    bench.assert_sound();
+    assert_eq!(installer_runs(&bench), 1);
+}
+
+/// How often the installer was started.
+fn installer_runs(bench: &Bench) -> usize {
+    bench.logs().matches("App.exe\" /S").count() + bench.logs().matches("App.exe /S").count()
+}
+
+#[test]
+fn an_install_whose_registry_was_lost_is_done_once_more() {
+    let bench = Bench::new();
+    bench.engine.kill_next_server();
+    let id = bench.install_app(&app(), None).unwrap().bottle;
+    bench.assert_sound();
+    assert_eq!(installer_runs(&bench), 2);
+    let b = bench.only_bottle();
+    assert_eq!((b.id, b.live_tree, b.previous_tree), (id, 1, None));
+    let states = std::mem::take(&mut *bench.sink.states.lock().unwrap());
+    use JobState::*;
+    assert_eq!(
+        states,
+        [
+            Planned, Copying, Installing, Copying, Installing, Installed, Committed, Finished
+        ]
+    );
+
+    // An update as well, and what is there stays until the end.
+    bench.engine.kill_next_server();
+    bench.install_app(&app(), Some(id)).unwrap();
+    bench.assert_sound();
+    let b = bench.only_bottle();
+    assert_eq!((b.live_tree, b.previous_tree), (2, Some(1)));
+}
+
+#[test]
+fn a_tree_that_may_lack_parts_of_its_registry_is_not_committed() {
+    let bench = Bench::new();
+    bench.engine.kill_next_servers(2);
+    let e = bench.install_app(&app(), None).unwrap_err();
+    assert_eq!((e.code, e.params["name"].as_str()), (Code::InstallNotSaved, "App"));
+    assert_eq!(installer_runs(&bench), 2);
     assert_eq!(bench.store.ids().unwrap(), []);
     bench.assert_sound();
 
     let id = bench.install_app(&app(), None).unwrap().bottle;
     let before = snapshot(&bench.layout().bottle(id));
-    // Before its installer runs, the tree is copied, and that may lack something already.
-    assert_eq!(install(Some(id)).unwrap_err().code, Code::SettingsNotSaved);
+    bench.engine.kill_next_servers(2);
+    assert_eq!(
+        bench.install_app(&app(), Some(id)).unwrap_err().code,
+        Code::InstallNotSaved
+    );
     assert_eq!(snapshot(&bench.layout().bottle(id)), before);
+    bench.assert_sound();
+}
+
+/// The person has answered its questions, and only they can do that again.
+#[test]
+fn an_installer_with_windows_is_not_run_again_without_a_word() {
+    let bench = Bench::new();
+    bench.engine.kill_next_server();
+    let request = Request {
+        visible: true,
+        ..bench.request(&app(), None)
+    };
+    assert_eq!(bench.install(&request).unwrap_err().code, Code::InstallNotSaved);
+    assert_eq!(bench.store.ids().unwrap(), []);
     bench.assert_sound();
 }
 
@@ -337,7 +396,7 @@ fn a_restart_that_may_lack_parts_of_its_registry_is_not_committed() {
     };
     let cx = Context::new(&services, &bench.sink, &bench.cancel, &bench.host);
     let install = |exit| transaction::install(&cx, &bench.request(&Behaviour { exit, ..app() }, None));
-    assert_eq!(install(3010).unwrap_err().code, Code::InstallerFailed);
+    assert_eq!(install(3010).unwrap_err().code, Code::InstallNotSaved);
     assert_eq!(bench.store.ids().unwrap(), []);
     install(0).unwrap();
     bench.assert_sound();

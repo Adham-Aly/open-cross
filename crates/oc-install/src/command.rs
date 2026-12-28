@@ -123,13 +123,23 @@ pub(crate) fn is_success(exit: Option<u32>) -> bool {
 pub(crate) const OTHER_VERSION: u32 = 1638;
 
 /// Codes that Windows writes in hexadecimal are easier to look up that way.
-pub(crate) fn installer_failed(exit: Option<u32>) -> OcError {
-    let error = OcError::new(Code::InstallerFailed, format!("the installer ended with {exit:?}"));
-    match exit {
-        Some(code) if code >= 0x8000_0000 => error.with("exit", format!("0x{code:08X}")),
-        Some(code) => error.with("exit", code.to_string()),
-        None => error,
+pub(crate) fn code_in_words(exit: u32) -> String {
+    if exit >= 0x8000_0000 {
+        format!("0x{exit:08X}")
+    } else {
+        exit.to_string()
     }
+}
+
+pub(crate) fn installer_failed(exit: Option<u32>) -> OcError {
+    let Some(exit) = exit.map(code_in_words) else {
+        return OcError::new(Code::InstallerFailed, "the installer ended without a code");
+    };
+    OcError::new(
+        Code::InstallerFailed,
+        format!("the installer ended with exit code {exit}"),
+    )
+    .with("exit", exit)
 }
 
 #[cfg(test)]
@@ -181,6 +191,11 @@ mod tests {
         assert!(is_cancelled(2, Some(InstallerFamily::Inno), false));
         assert!(!is_cancelled(2, Some(InstallerFamily::Inno), true));
         assert!(!is_cancelled(1, Some(InstallerFamily::Msi), false));
+        for (code, words) in [(1603, "1603"), (0xC000_0005, "0xC0000005")] {
+            let error = installer_failed(Some(code));
+            assert_eq!(error.params.get("exit").map(String::as_str), Some(words));
+            assert_eq!(error.detail, format!("the installer ended with exit code {words}"));
+        }
     }
 
     proptest! {

@@ -214,27 +214,32 @@ impl Store {
         result.and(safe_fs::remove_tree(&rest))
     }
 
-    /// The logs of its installs. Each names the bottle it was about.
     fn remove_job_logs(&self, id: BottleId) -> Result<()> {
+        self.job_logs(id)?.iter().try_for_each(|log| safe_fs::remove(log))
+    }
+
+    /// The logs of its installs, the oldest first. Each names the bottle it was about.
+    pub fn job_logs(&self, id: BottleId) -> Result<Vec<PathBuf>> {
         /// The name is at the beginning.
         const HEAD: u64 = 64 << 10;
         let folder = self.layout().own_logs();
         let line = format!("Bottle: {id}");
+        let mut found = Vec::new();
         for (name, kind) in if_there(safe_fs::list(&folder))?.unwrap_or_default() {
             if kind != Kind::File || !name.starts_with("job-") {
                 continue;
             }
             let path = folder.join(name);
+            let file = safe_fs::open_read(&path)?;
+            let written = file.metadata().and_then(|m| m.modified()).at("read", &path)?;
             let mut head = Vec::new();
-            safe_fs::open_read(&path)?
-                .take(HEAD)
-                .read_to_end(&mut head)
-                .at("read", &path)?;
+            file.take(HEAD).read_to_end(&mut head).at("read", &path)?;
             if String::from_utf8_lossy(&head).lines().any(|l| l == line) {
-                safe_fs::remove(&path)?;
+                found.push((written, path));
             }
         }
-        Ok(())
+        found.sort();
+        Ok(found.into_iter().map(|(_, path)| path).collect())
     }
 
     /// Takes `bottle.toml` away and the files folder out of its place: both or none. Returns what is left to be removed.

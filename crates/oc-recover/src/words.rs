@@ -111,6 +111,7 @@ mod tests {
 
     fn missing(dll: &str) -> StartFailure {
         StartFailure {
+            said: None,
             exception: None,
             place: None,
             cause: Cause::MissingDll {
@@ -131,6 +132,7 @@ mod tests {
         // It did not help.
         assert_eq!(code(Some(&missing("msvcp140.dll")), true), Some(Code::DidNotStart));
         let crash = StartFailure {
+            said: None,
             cause: Cause::Crash,
             ..missing("")
         };

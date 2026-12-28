@@ -11,6 +11,7 @@ use std::{
     collections::BTreeSet,
     fs,
     io::Write as _,
+    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
     process::Command,
     thread,
@@ -20,6 +21,12 @@ use std::{
 const LIMIT: Duration = Duration::from_secs(20);
 /// For commands that the test itself ends: without it, a failed assertion would wait for them for ever.
 const PATIENCE: Option<Duration> = Some(Duration::from_secs(90));
+
+/// The file that the server of this tree keeps locked.
+fn lock_of(tree: &Path) -> PathBuf {
+    let meta = fs::metadata(tree).unwrap();
+    server_base().join(format!("server-{:x}-{:x}/lock", meta.dev(), meta.ino()))
+}
 
 struct Quiet;
 impl Progress for Quiet {
@@ -242,21 +249,69 @@ fn a_stop_tells_whether_the_registry_was_saved() {
     assert!(f.engine.stop_and_save(&tree, LIMIT).unwrap(), "nothing runs");
 
     let saves = || {
-        // A clean-up took parts of the engine while a program runs.
+        // A clean-up took parts of the engine while a program runs, and a program its lock.
+        fs::remove_file(lock_of(&tree)).unwrap();
         fs::remove_file(f.home.layout.engine(f.engine.id()).join("wine/bin/wineserver")).unwrap();
         f.engine.stop_and_save(&tree, LIMIT).unwrap()
     };
     assert!(run(&saves));
 }
 
+/// Does `work` in a thread like those of the app's queues: macOS gives them with most signals blocked, and every process that
+/// is started from one inherits that.
+fn as_the_app<T: Send>(work: impl FnOnce() -> T + Send) -> T {
+    let work = || {
+        let mut blocked = 0;
+        // SAFETY: plain system calls on a local value.
+        unsafe {
+            libc::sigfillset(&mut blocked);
+            assert_eq!(
+                libc::pthread_sigmask(libc::SIG_BLOCK, &blocked, std::ptr::null_mut()),
+                0
+            );
+        }
+        work()
+    };
+    thread::scope(|s| s.spawn(work).join().unwrap())
+}
+
 #[test]
-fn a_broken_lock_does_not_protect_a_program() {
-    use std::os::unix::fs::MetadataExt;
+fn a_stop_is_heard_whoever_has_started_the_engine() {
     let f = Fake::new();
     let (b, tree) = f.bottle("One");
     let plan = f.plan(&b, "a.exe", &Behaviour::hangs());
-    let meta = fs::metadata(&tree).unwrap();
-    let lock = server_base().join(format!("server-{:x}-{:x}/lock", meta.dev(), meta.ino()));
+    thread::scope(|s| {
+        let running = s.spawn(|| as_the_app(|| f.engine.run(&plan, PATIENCE)));
+        f.wait_for(&tree, "a.exe");
+        let begun = Instant::now();
+        assert!(f.engine.stop_and_save(&tree, LIMIT).unwrap(), "the registry is lost");
+        assert!(begun.elapsed() < Duration::from_secs(4), "it did not go at once");
+        assert!(f.is_empty(&tree));
+        let _ = running.join().unwrap();
+    });
+}
+
+#[test]
+fn a_server_that_hears_nothing_still_saves() {
+    let f = Fake::new();
+    let (b, tree) = f.bottle("One");
+    let mut plan = f.plan(&b, "a.exe", &Behaviour::hangs());
+    plan.env.insert("OC_FAKE_DEAF".into(), "1".into());
+    thread::scope(|s| {
+        let running = s.spawn(|| f.engine.run(&plan, PATIENCE));
+        f.wait_for(&tree, "a.exe");
+        assert!(f.engine.stop_and_save(&tree, LIMIT).unwrap(), "the registry is lost");
+        assert!(f.is_empty(&tree));
+        let _ = running.join().unwrap();
+    });
+}
+
+#[test]
+fn a_broken_lock_does_not_protect_a_program() {
+    let f = Fake::new();
+    let (b, tree) = f.bottle("One");
+    let plan = f.plan(&b, "a.exe", &Behaviour::hangs());
+    let lock = lock_of(&tree);
     thread::scope(|s| {
         let running = s.spawn(|| f.engine.run(&plan, PATIENCE));
         f.wait_for(&tree, "a.exe");

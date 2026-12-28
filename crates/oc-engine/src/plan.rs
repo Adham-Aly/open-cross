@@ -7,8 +7,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// `err:` lines, crashes and missing DLLs are what we read; the rest only fills the log.
-const DEBUG: &str = "fixme-all,-dbghelp_msc,-dbghelp_dwarf,-dbghelp_pdb,-dbghelp_macho";
+/// `err:` lines, crashes, missing DLLs and the messages that programs show are what we read; the rest only fills the log. Many
+/// a program says in a message why it gives up, and its window is gone before anybody has read it.
+const DEBUG: &str = "fixme-all,trace+msgbox,-dbghelp_msc,-dbghelp_dwarf,-dbghelp_pdb,-dbghelp_macho";
 
 /// Programs of the engine that nobody may start; the rules cannot say this. One would put menus into the Mac's folders. The
 /// other does nothing and reports success to everything: an installer that asks it whether its program is running hears "yes"

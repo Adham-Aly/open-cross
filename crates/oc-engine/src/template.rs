@@ -29,7 +29,7 @@ impl Mach9 {
         let place = check::empty_place(&folder, self.release)?;
         let built = self.fill_template(&place, p, c);
         // Also after a failure: nothing may run in a folder that is about to go.
-        let stopped = self.stop_saved(&place.tree, STOP_LIMIT);
+        let stopped = self.stop_saved(&place.tree);
         if let Err(e) = built.and(stopped) {
             let e = or_disk_full(e, &folder, TEMPLATE_SPACE);
             if let Err(left) = self.remove_template_work(&folder) {
@@ -92,13 +92,13 @@ impl Mach9 {
         step(3);
         self.set_values(place, &registry::owner(), c)?;
         // Saves what was written so far: `furnish` needs a stopped tree.
-        self.stop_saved(&place.tree, STOP_LIMIT)?;
+        self.stop_saved(&place.tree)?;
         self.furnish(place, &[], false, c)?;
         step(4);
         run(3, &[r"C:\windows\syswow64\cmd.exe", "/c", "exit 3"])?;
         step(5);
         run(5, &[r"C:\windows\system32\cmd.exe", "/c", "exit 5"])?;
-        self.stop_saved(&place.tree, STOP_LIMIT)?;
+        self.stop_saved(&place.tree)?;
         self.check_tree(&place.tree)?;
         step(STEPS);
         Ok(())

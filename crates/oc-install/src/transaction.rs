@@ -126,47 +126,71 @@ fn go(cx: &Context<'_>, r: &Request, job: &mut JobFile) -> Result<Installed> {
         job.silent = silent;
     }
     enter(cx, job, JobState::Copying, "Preparing")?;
-    let bottle = if let Some(b) = existing {
-        // Nothing should run with the lock free, but a clone of a tree in use would be damaged, and so would one that lacks what
-        // the engine's server had not written yet.
-        cx.stop_live(&b)?;
-        fault::point()?;
-        cx.store.clone_tree((b.id, b.live_tree), (b.id, job.to_tree))?;
-        b
-    } else {
-        let b = new_bottle(cx, job, matches!(r.what, What::Steam { .. }), &prepared)?;
-        fault::point()?;
-        cx.store.clone_template(&b.engine, (b.id, job.to_tree))?;
-        fault::point()?;
-        cx.store.bring_progress_back(&b, job.to_tree)?;
-        b
+    let bottle = match existing {
+        Some(b) => b,
+        None => new_bottle(cx, job, matches!(r.what, What::Steam { .. }), &prepared)?,
     };
-    fault::point()?;
-    cx.store.link_user_folders(&bottle, job.to_tree)?;
     if let (What::Steam { .. }, Work::Run { line, .. }) = (&r.what, &mut prepared.work) {
+        fault::point()?;
         line.push_str(&steam::argument(cx, &bottle)?);
     }
     let with_source = match &prepared.source {
         Some(folder) => with_source(&bottle, folder),
-        None => bottle,
+        None => bottle.clone(),
     };
-    fault::point()?;
-    cx.engine.apply_settings(&with_source, job.to_tree)?;
-    cx.cancel.check()?;
-
     let words = match job.kind {
         JobKind::AddFiles => "Adding files",
         JobKind::UpdateBuild => "Updating",
         JobKind::TakeOut => "Removing files",
         JobKind::Install | JobKind::AddPortable | JobKind::AddRuntime => "Installing",
     };
-    enter(cx, job, JobState::Installing, words)?;
-    let facts = work(cx, job, prepared, &with_source, &mut log)?;
+    let mut once_more = prepared.runs_by_itself();
+    let facts = loop {
+        make_tree(cx, job, &bottle)?;
+        fault::point()?;
+        cx.engine.apply_settings(&with_source, job.to_tree)?;
+        cx.cancel.check()?;
+        enter(cx, job, JobState::Installing, words)?;
+        match work(cx, job, &prepared, &with_source, &mut log) {
+            // Its files are there and what belongs to them in the registry is not. So nothing of this tree is used, and what
+            // goes wrong once need not go wrong again. Nobody has to press anything for that.
+            Err(e) if once_more && e.code == Code::InstallNotSaved => {
+                once_more = false;
+                log.line(format_args!("{e}. Once more from the beginning"));
+                tracing::warn!(job = %job.id, "once more in a new tree: {e}");
+                enter(cx, job, JobState::Copying, "Trying once more")?;
+                cx.stop(&cx.tree(job))?;
+                fault::point()?;
+                cx.store.delete_tree(job.bottle, job.to_tree)?;
+            }
+            done => break done?,
+        }
+    };
+    // With it a mounted disc.
+    drop(prepared);
     cx.cancel.check()?;
     // Before the state that needs it.
     fault::point()?;
     files::write(&conclude::facts_file(&cx.layout, job.id), &facts)?;
     conclude::conclude(cx, job, &facts)
+}
+
+/// The new tree: a copy of the live one, or of a fresh Windows for a new bottle.
+fn make_tree(cx: &Context<'_>, job: &JobFile, b: &BottleFile) -> Result<()> {
+    if job.new_bottle {
+        fault::point()?;
+        cx.store.clone_template(&b.engine, (b.id, job.to_tree))?;
+        fault::point()?;
+        cx.store.bring_progress_back(b, job.to_tree)?;
+    } else {
+        // Nothing should run with the lock free, but a clone of a tree in use would be damaged, and so would one that lacks what
+        // the engine's server had not written yet.
+        cx.stop_live(b)?;
+        fault::point()?;
+        cx.store.clone_tree((b.id, b.live_tree), (b.id, job.to_tree))?;
+    }
+    fault::point()?;
+    cx.store.link_user_folders(b, job.to_tree)
 }
 
 /// The job file first, then the work.
@@ -215,27 +239,27 @@ fn new_bottle(cx: &Context<'_>, job: &JobFile, steam: bool, prepared: &Prepared)
     Ok(b)
 }
 
-/// The work of `installing`. It ends with a mounted disc, because that goes with `prepared`.
-fn work(cx: &Context<'_>, job: &JobFile, prepared: Prepared, b: &BottleFile, log: &mut JobLog) -> Result<Facts> {
+/// The work of `installing`.
+fn work(cx: &Context<'_>, job: &JobFile, prepared: &Prepared, b: &BottleFile, log: &mut JobLog) -> Result<Facts> {
     let tree = job.to_tree;
     let mut facts = Facts {
         schema: 1,
         done: Done::Changed,
-        origin: prepared.origin,
-        brought: prepared.brought,
+        origin: prepared.origin.clone(),
+        brought: prepared.brought.clone(),
         additions: Vec::new(),
         gone: Vec::new(),
         kept: Vec::new(),
         failed: Vec::new(),
     };
-    match prepared.work {
+    match &prepared.work {
         Work::Run { line, folder, silent } => {
             let command = runner::Command {
                 bottle: b,
                 tree,
-                line,
-                folder,
-                silent,
+                line: line.clone(),
+                folder: folder.clone(),
+                silent: *silent,
                 // Windows here is one for ARM. Inno Setup knows that, and then refuses programs for x64 or installs the
                 // 32-bit ones, although those for x64 run.
                 as_x64: facts.origin.family == Some(InstallerFamily::Inno),
@@ -250,13 +274,13 @@ fn work(cx: &Context<'_>, job: &JobFile, prepared: Prepared, b: &BottleFile, log
             };
         }
         Work::Place { staged, start, how } => {
-            let (replaces, folder) = match portable::older_copy(&b.programs, &start, &job.title) {
+            let (replaces, folder) = match portable::older_copy(&b.programs, start, &job.title) {
                 Some((old, folder)) => (Some(old), folder),
-                None => (None, portable::free_folder(&cx.tree(job), &job.title, &start)),
+                None => (None, portable::free_folder(&cx.tree(job), &job.title, start)),
             };
             let work_dir = how.as_ref().map(|h| h.work_dir.as_path());
-            let further = portable::further(&staged.join(&start));
-            let placed = portable::place(&cx.tree(job), &staged, &start, work_dir, &folder)?;
+            let further = portable::further(&staged.join(start));
+            let placed = portable::place(&cx.tree(job), staged, start, work_dir, &folder)?;
             if let Some(older) = replaces {
                 let below = Path::new(naming::file_of(folders::PROGRAMS)).join(&folder);
                 build(cx, job, b, older, &below, &placed.files, AddedBy::Person, &mut facts)?;
@@ -268,14 +292,17 @@ fn work(cx: &Context<'_>, job: &JobFile, prepared: Prepared, b: &BottleFile, log
                     .collect(),
                 start: placed.start,
                 replaces,
-                args: how.map(|h| crate::command::split(&h.arguments)).unwrap_or_default(),
+                args: how
+                    .as_ref()
+                    .map(|h| crate::command::split(&h.arguments))
+                    .unwrap_or_default(),
                 work_dir: placed.work_dir,
             };
         }
         Work::Add { runtime, files, by } => {
-            runtime::add(cx, b, tree, &runtime, &files, log)?;
-            facts.additions.push(component(job, runtime.name, None, by));
-            facts.done = Done::Added { id: runtime.id };
+            runtime::add(cx, b, tree, runtime, files, log)?;
+            facts.additions.push(component(job, runtime.name.clone(), None, *by));
+            facts.done = Done::Added { id: runtime.id.clone() };
         }
         Work::Put {
             files,
@@ -284,11 +311,11 @@ fn work(cx: &Context<'_>, job: &JobFile, prepared: Prepared, b: &BottleFile, log
             program,
             by,
         } => {
-            build(cx, job, b, program, &folder, &files, by, &mut facts)?;
-            let old = arrivals::program(Some(b), program)?;
+            build(cx, job, b, *program, folder, files, *by, &mut facts)?;
+            let old = arrivals::program(Some(b), *program)?;
             facts.done = Done::Placed {
-                start: additions::windows(&start),
-                replaces: Some(program),
+                start: additions::windows(start),
+                replaces: Some(*program),
                 args: old.args.clone(),
                 work_dir: old.work_dir.clone(),
                 further: Vec::new(),
@@ -301,9 +328,9 @@ fn work(cx: &Context<'_>, job: &JobFile, prepared: Prepared, b: &BottleFile, log
             program,
             by,
         } => {
-            let p = arrivals::program(Some(b), program)?;
+            let p = arrivals::program(Some(b), *program)?;
             let id = AdditionId::new();
-            let put = additions::put(&cx.tree(job), id, &files, Mode::Files, &present(b), &folder)?;
+            let put = additions::put(&cx.tree(job), id, files, Mode::Files, &present(b), folder)?;
             facts.kept = put.kept.iter().map(|f| additions::windows(f)).collect();
             if put.files == 0 {
                 return Err(nothing_added(&p.name, &put.kept));
@@ -325,8 +352,8 @@ fn work(cx: &Context<'_>, job: &JobFile, prepared: Prepared, b: &BottleFile, log
                 id,
                 kind: AdditionKind::Files,
                 name,
-                program: Some(program),
-                by,
+                program: Some(*program),
+                by: *by,
                 date: now(),
                 size: put.size,
                 files: put.files,
@@ -339,21 +366,26 @@ fn work(cx: &Context<'_>, job: &JobFile, prepared: Prepared, b: &BottleFile, log
             });
         }
         Work::Components { from, program, by } => {
-            let p = arrivals::program(Some(b), program)?;
-            let added = runtime::add_given(cx, b, tree, p, &from, log)?;
-            let added = added.into_iter().map(|name| component(job, name, Some(program), by));
+            let p = arrivals::program(Some(b), *program)?;
+            let added = runtime::add_given(cx, b, tree, p, from, log)?;
+            let added = added.into_iter().map(|name| component(job, name, Some(*program), *by));
             facts.additions.extend(added);
         }
-        Work::Complete { program, by } => facts.done = Done::Asked { program, by },
+        Work::Complete { program, by } => {
+            facts.done = Done::Asked {
+                program: *program,
+                by: *by,
+            };
+        }
         Work::SetUp { files, program } => {
-            let ran = setups::run(cx, job, b, files, program, log)?;
+            let ran = setups::run(cx, job, b, files, *program, log)?;
             facts.done = Done::SetUp { launched: ran.launched };
             (facts.additions, facts.failed) = (ran.additions, ran.failed);
         }
         Work::TakeOut { additions: out } => {
-            let kept = additions::take_out(&cx.tree(job), &present(b), &out)?;
+            let kept = additions::take_out(&cx.tree(job), &present(b), out)?;
             facts.kept = kept.iter().map(|f| additions::windows(f)).collect();
-            facts.gone = out;
+            facts.gone.clone_from(out);
         }
     }
     Ok(facts)

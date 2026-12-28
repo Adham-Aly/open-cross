@@ -77,7 +77,7 @@ struct State {
     /// By process ID. What was printed is not lost with its session.
     outputs: BTreeMap<i32, String>,
     after_settings: Option<Spoil>,
-    kills_server: bool,
+    kills_servers: u32,
 }
 #[derive(Clone, Copy)]
 enum Plan {
@@ -155,7 +155,11 @@ impl MockEngine {
 
     /// At the next `stop_and_save` of a session its server has to be killed: what programs have set is lost.
     pub fn kill_next_server(&self) {
-        self.shared.lock().kills_server = true;
+        self.kill_next_servers(1);
+    }
+    /// The same at so many of them.
+    pub fn kill_next_servers(&self, count: u32) {
+        self.shared.lock().kills_servers = count;
     }
 
     pub fn calls(&self) -> Vec<Call> {
@@ -487,7 +491,9 @@ impl Engine for MockEngine {
     fn stop_and_save(&self, tree: &Path, limit: Duration) -> Result<bool> {
         let is_killed = {
             let mut state = self.shared.lock();
-            state.session(tree).is_some() && std::mem::take(&mut state.kills_server)
+            let is_killed = state.session(tree).is_some() && state.kills_servers > 0;
+            state.kills_servers -= u32::from(is_killed);
+            is_killed
         };
         if !is_killed {
             return self.stop_and_confirm(tree, limit).map(|()| true);

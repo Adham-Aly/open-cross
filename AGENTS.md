@@ -34,7 +34,7 @@ The guiding principle, for every flow:
 ## How it works
 
 - A **bottle** is the private Windows of one program: `bottle.toml` and numbered folder trees, `trees/<n>`. People never see the word.
-- The live tree is never changed by an install. Work happens in an APFS clone, one atomic write of `bottle.toml` switches to it, and Undo goes back.
+- The live tree is never changed by an install. Work happens in an APFS clone, one atomic write of `bottle.toml` switches to it, and Undo goes back. An install counts when the files of the registry hold the last mark of `oc-runner.exe`, however the engine ended. If not, it is done once more in a new tree.
 - Opening: the Mac app of a program becomes the helper, which puts itself into the sandbox and then becomes the engine, all in one process. macOS takes that for an app in `faces/`, which has the program's name and icon.
 - A watcher outside the sandbox reads the log and sees how the start went. When it fails, it tries up to two changes and keeps what helped. A game that fills the screen by itself is sent into a window (`cover.rs`).
 
@@ -73,7 +73,7 @@ You need Xcode 27.2, Rust 1.98 or later installed with rustup, and 15 GB of free
 - The app, the helper and `ocx` write at the same time. Change `bottle.toml` only through `Store::update`, and a tree only under the bottle's lock.
 - Every later version opens the data of every released one. New fields get a default, and no old field changes its meaning.
 - Every Windows program runs in the sandbox, also in tests and installers. If the sandbox cannot be set up, nothing starts.
-- The report leaves out names of the person and the Mac, arguments and addresses. OpenCross never sends it, nor anything else about anybody.
+- The report leaves out names of the person and the Mac, arguments and addresses, and so does the copy of a log that Show Log opens. OpenCross never sends it, nor anything else about anybody.
 - **Tests never use the real `~/OpenCross`, `~/Library` or `~/Applications`:** `OPENCROSS_HOME` names a folder in `.run/`. They stay behind the person's windows.
 
 ## The two engines
@@ -83,7 +83,7 @@ You need Xcode 27.2, Rust 1.98 or later installed with rustup, and 15 GB of free
 - After an update of macOS or the app, bottles move to the newer engine: on a copy, which has to prove itself first. They never move back.
 - The engine is used as published: never change it, sign it again or write into its folder. The app downloads it from its developer's release page.
 - **Wine, FEX and DXMT do not accept code written by AI. Nothing made with an agent may be sent to them:** no patch, no merge request, no report.
-- Stop a session with SIGTERM to its server, which saves the registry. `wineserver -k` can lose it. Programs log into a file that is open for reading too.
+- Stop a session with SIGTERM to its server, which saves the registry. `wineserver -k` can lose it. The app's threads block signals and whatever they start inherits that, so the helper lifts it before it becomes the engine. The scenarios start `ocx` with them blocked, too. Programs log into a file that is open for reading too.
 - 0.4.0 has no Mullion, which is our Alternative graphics. On a Mac with macOS 27, `--engine 0.4.0` runs it too.
 - Direct3D 12 is only for 64-bit programs, and Compatible graphics have none. `d3d12.dll` stays there without a device, because Unity 6 ends when it is missing.
 - Steam can hang at its first start, a fault of the engine. The helper then closes it and opens it again, once.
