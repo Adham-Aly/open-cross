@@ -11,7 +11,7 @@ public enum OpenCrossMain {
                     OffscreenRun.start(state, options: options)
                 }
                 OpenCrossApp.makeModel = { state.makeModel() }
-                OpenCrossApp.makeUpdates = { _ in nil }
+                OpenCrossApp.makeUpdates = { state.makeUpdates(for: $0) }
                 OpenCrossApp.prepare = state.prepare
             }
             OpenCrossApp.main()

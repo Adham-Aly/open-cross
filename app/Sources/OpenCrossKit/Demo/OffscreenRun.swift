@@ -55,6 +55,7 @@ import SwiftUI
         let host = NSHostingView(rootView: content
             .background(Color(nsColor: .windowBackgroundColor))
             .environment(model)
+            .environment(state.makeUpdates(for: model))
             .captured(as: capture)
             .dynamicTypeSize(options.textSize == .largest ? .accessibility5 : .large))
         if isMainWindow {

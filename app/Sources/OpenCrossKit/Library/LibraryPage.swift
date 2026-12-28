@@ -44,6 +44,7 @@ struct NoteAtFoot: ViewModifier {
             VStack(spacing: 0) {
                 if let job = model.engineUpdate { EngineUpdateBar(job: job) }
                 if let note = model.note { NoteBar(note: note) }
+                NewVersionBar()
             }
         }
     }

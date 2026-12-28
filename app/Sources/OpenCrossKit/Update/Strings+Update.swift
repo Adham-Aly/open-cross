@@ -8,9 +8,8 @@ extension Strings {
 
         static func offered(_ version: String) -> String { "\(Brand.name) \(version) is available" }
         static let offeredDetail = "You have \(Brand.version). Your programs and your saves stay as they are."
-        static let install = "Install Update"
-        static let later = "Remind Me Later"
-        static let skip = "Skip This Version"
+        static let install = "Update Now"
+        static let later = "Not Now"
 
         static let downloading = "Downloading the update…"
         static let checking = "Checking the update…"

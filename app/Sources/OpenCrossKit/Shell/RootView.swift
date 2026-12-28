@@ -31,7 +31,7 @@ struct RootView: View {
         case .welcome(let download, let disk): AddPanel(foot: .welcome(download: download, disk: disk)).modifier(NoteAtFoot())
         case .settingUp(let job): AddPanel(foot: .settingUp(job)).modifier(NoteAtFoot())
         case .setupFailed(let message, .job(let job)): AddPanel(foot: .failed(message, job)).modifier(NoteAtFoot())
-        case .setupFailed(let message, _): BrokenEnginePage(message: message)
+        case .setupFailed(let message, _): BrokenEnginePage(message: message).modifier(NoteAtFoot())
         case .empty: AddPanel(foot: .steam).modifier(NoteAtFoot())
         case .library: LibraryPage()
         case .leaving: LeavingPage()

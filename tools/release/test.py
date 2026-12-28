@@ -30,7 +30,7 @@ from harness import Failure, Scenario  # noqa: E402
 ID = "local.opencross.update-test"
 OLD, NEW = "0.0.8", "0.0.9"
 NOTES = "**What is new**\n\n- A better Paint\n- Fewer clicks"
-CHECK, INSTALL, LATER, SKIP = "Check for Updates…", "Install Update", "Remind Me Later", "Skip This Version"
+CHECK, INSTALL, LATER = "Check for Updates…", "Update Now", "Not Now"
 WAITS = "updates when nothing is running"
 PATIENCE = 180
 
@@ -208,30 +208,24 @@ def wait_updated(t, bench, app, before):
 # ---- what is tried ----
 
 
-def offered_once_a_day(t, bench):
-    """At the first start it looks and tells. Later on the same day it does not, and a skipped version stays skipped."""
-    app = bench.copy(OLD, "daily")
+def offered_at_every_start(t, bench):
+    """Each time it opens it looks and tells, also after Not Now. Asked by hand, it tells again."""
+    app = bench.copy(OLD, "every start")
     bench.offer()
-    bench.start(app)
-    bench.wait_for_buttons(INSTALL, LATER, SKIP)
-    print("offered:", bench.wait_for("Fewer clicks"))  # the notes come after the buttons
-    bench.press(LATER)
-    t.wait_for("the window to close", lambda: not bench.offers(INSTALL))
-    bench.quit()
-
-    count = len(bench.server.asked)
-    bench.start(app)
-    t.stays("it does not look again", lambda: len(bench.server.asked) == count, 5)
-    bench.press(CHECK)
-    bench.wait_for_buttons(INSTALL, LATER, SKIP)
-    bench.press(SKIP)
-    t.wait_for("the window to close", lambda: not bench.offers(INSTALL))
-    bench.quit()
-    long_ago()
-    bench.start(app)
-    t.wait_for("it to look again after a day", lambda: len(bench.server.asked) > count + 1, PATIENCE)
-    t.stays("the skipped version is not offered", lambda: not bench.offers(INSTALL), 5)
-    bench.quit()
+    for _ in range(2):
+        count = len(bench.server.asked)
+        bench.start(app)
+        bench.wait_for_buttons(INSTALL, LATER)
+        print("offered:", bench.wait_for("Fewer clicks"))  # the notes come after the buttons
+        t.equal(len(bench.server.asked), count + 1, "how often it has looked")
+        bench.press(LATER)
+        t.wait_for("the window to close", lambda: not bench.offers(LATER))
+        t.stays("the window stays closed", lambda: not bench.offers(LATER), 5)
+        bench.press(CHECK)
+        bench.wait_for_buttons(INSTALL, LATER)
+        bench.press(LATER)
+        t.wait_for("the window to close", lambda: not bench.offers(LATER))
+        bench.quit()
     t.equal(version_of(app), OLD, "version")
 
 
@@ -286,8 +280,8 @@ def refused(t, bench):
     bench.quit()
     shutil.rmtree(app.parent)
     app = bench.copy(OLD, "refusing")
-    bench.start(app)
     bench.offer("0.0.7")
+    bench.start(app)
     bench.press(CHECK)
     refuse(t, bench, "nothing newer")
     bench.server.shutdown()
@@ -296,7 +290,6 @@ def refused(t, bench):
     refuse(t, bench, "no connection")
     bench.quit()
     # Looking by itself, it keeps such things to itself.
-    long_ago()
     bench.start(app)
     t.stays("a failed look says nothing", lambda: not bench.offers("Try Again"), 8)
     t.equal(len(bench.look()["windows"]), len(main), "windows")
@@ -327,12 +320,11 @@ def refuse(t, bench, name, again=False):
 def data_removed(t, bench):
     """Somebody deletes everything of ours while an update is on its way, or while it waits: nothing of it goes on or is written."""
     for name, when in (("during the download", "Downloading"), ("while it waits", "Finish what is open")):
-        long_ago()
         app = bench.copy(OLD, name)
         bench.offer()
         bench.server.flows.clear()
         bench.start(app)
-        bench.wait_for_buttons(INSTALL, LATER, SKIP)
+        bench.wait_for_buttons(INSTALL, LATER)
         bench.press(INSTALL)
         bench.wait_for("Downloading")
         bench.press("Settings…")
@@ -343,13 +335,12 @@ def data_removed(t, bench):
             bench.press("OK")
         t.wait_for("the question", lambda: press_if_there(bench, "Delete Data"), PATIENCE)
         t.wait_for("the data to go", lambda: not (t.support / "settings.toml").exists(), PATIENCE)
-        written = preferences()
         bench.server.flows.set()
-        t.stays(f"nothing is written, {name}", lambda: preferences() == written, 8)
+        t.stays(f"nothing is written, {name}", lambda: not loaded().exists(), 8)
         t.check(not bench.has("the update"), "the window of the update is still open")
         bench.quit("Quit")  # the button of the last page
         t.stays("nothing is installed", lambda: version_of(app) == OLD and intact(app), 8)
-        t.equal(preferences(), written, "preferences after the end")
+        t.check(not loaded().exists(), "something of the update is left")
         t.nothing_runs(PATIENCE)
         print(f"removed {name}: the update has ended")
 
@@ -363,10 +354,9 @@ def press_if_there(bench, title):
     return True
 
 
-def preferences():
-    """What the update has noted. The windows note their sizes as well."""
-    said = subprocess.run(["/usr/bin/defaults", "export", ID, "-"], check=True, capture_output=True).stdout
-    return {key: value for key, value in plistlib.loads(said).items() if key in ("lastUpdateCheck", "skippedVersion")}
+def loaded():
+    """Where an update is kept until it is installed."""
+    return pathlib.Path(os.environ["OC_REAL_HOME"]) / "Library/Caches" / ID / "Update"
 
 
 def cannot_write(t, bench):
@@ -415,7 +405,7 @@ def keeps_everything(t, bench):
 
 def until_it_waits(t, bench, app, program):
     bench.start(app)
-    print("offered:", bench.wait_for_buttons(INSTALL, LATER, SKIP)["texts"][1])
+    print("offered:", bench.wait_for_buttons(INSTALL, LATER)["texts"][1])
     # Before its main file runs, the app does not know of a program that it has not opened itself.
     earlier = len(t.sessions(program))
     t.open_from_finder(program)
@@ -438,7 +428,7 @@ def downloaded(t, bench):
     subprocess.run(["/usr/bin/xattr", "-w", "com.apple.quarantine", mark.format("01c3"), app], check=True)
     bench.offer()
     bench.start(app)
-    bench.wait_for_buttons(INSTALL, LATER, SKIP)
+    bench.wait_for_buttons(INSTALL, LATER)
     before = bench.pid()
     # macOS marks an app with this when it protects it from being changed by others.
     names = subprocess.run(["/usr/bin/xattr", app], capture_output=True, text=True).stdout.split()
@@ -462,7 +452,7 @@ def quit_while_waiting(t, bench, program):
     bench.quit()
     t.equal((version_of(app), intact(app)), (OLD, True), "the app")
     bench.start(app)
-    bench.wait_for_buttons(INSTALL, LATER, SKIP)
+    bench.wait_for_buttons(INSTALL, LATER)
     bench.quit()
     t.check(running and running <= t.engine_processes().keys(), "the program was closed")
     close_programs(t)
@@ -481,7 +471,7 @@ def published(t, bench):
     is the real app and this copy has another identifier: installed, it would open the real folders."""
     app = bench.copy("0.0.1", "published", published=True)
     bench.start(app)
-    print("offered:", bench.wait_for_buttons(INSTALL, LATER, SKIP)["texts"])
+    print("offered:", bench.wait_for_buttons(INSTALL, LATER)["texts"])
     refuse(t, bench, "another app")
     bench.quit()
     t.equal((version_of(app), intact(app)), ("0.0.1", True), "the app")
@@ -494,10 +484,6 @@ def nothing_about_the_person(t, asked):
         t.equal(set(headers) - {"Host", "Accept", "Accept-Language", "Accept-Encoding", "User-Agent", "Connection", "Cache-Control",
                                 "Priority", "Pragma", "Upgrade-Insecure-Requests"}, set(), "headers")
     print("sent:", asked[0] if asked else None)
-
-
-def long_ago():
-    subprocess.run(["/usr/bin/defaults", "write", ID, "lastUpdateCheck", "-date", "2026-01-01 00:00:00 +0000"], check=True)
 
 
 # ---- what it leaves on the Mac ----
@@ -548,7 +534,7 @@ def try_all(options, programs):
 
 
 # The one that ends the server comes last.
-USUAL = (offered_once_a_day, cannot_write, downloaded, data_removed, keeps_everything, refused)
+USUAL = (offered_at_every_start, cannot_write, downloaded, data_removed, keeps_everything, refused)
 CASES = {case.__name__: case for case in (*USUAL, published)}
 
 

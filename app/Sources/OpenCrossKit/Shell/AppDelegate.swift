@@ -4,7 +4,7 @@ import UserNotifications
 /// What SwiftUI has no word for: opened files, the Dock icon, clicked notifications and the way out.
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
     var model: AppModel?
-    /// Nil in demo mode and in copies that must not update themselves.
+    /// Nil in most demo states and in copies that must not update themselves.
     var updates: Updates?
     /// Runs once the library is read.
     var prepare: @MainActor (AppModel) -> Void = { _ in }

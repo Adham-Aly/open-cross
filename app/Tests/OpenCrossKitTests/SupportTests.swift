@@ -120,7 +120,7 @@ import Testing
                 "inspector-missing", "belongs", "password", "components", "what-to-add",
                 "inspector-fixing", "inspector-additions", "inspector-not-responding", "help-graphics", "start-file", "choose-many", "setup-files",
                 "library-note", "inspector-more", "inspector-problem", "fix", "fix-none", "delete", "delete-steam", "delete-documents", "saves-back", "undo",
-                "advanced", "command", "settings", "help",
+                "advanced", "command", "settings", "help", "new-version", "new-version-start", "new-version-details",
             ]))
         #expect(Set(names).count == names.count)
     }

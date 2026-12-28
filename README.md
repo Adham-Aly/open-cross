@@ -25,7 +25,7 @@ You need a Mac with Apple silicon, macOS 26.6 or later, and about 3 GB of free d
 2. Move OpenCross to your Applications folder and open it.
 3. Press **Get Started**. OpenCross downloads the part that runs Windows programs, once: 295 MB on macOS 27, 284 MB on macOS 26.
 
-OpenCross looks once a day for a newer version on its GitHub page and installs it only when you say so.
+Each time you open OpenCross, and once a day while it stays open, it looks for a newer version on its GitHub page. When there is one, it tells you, and **Update Now** stays at the foot of the window until you have it. It installs nothing before you say so.
 
 **Something does not work?** Please open an [issue on GitHub](https://github.com/adham-aly/open-cross/issues). **Copy Report…** in the app gives you the details to paste.
 

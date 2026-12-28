@@ -3,6 +3,7 @@
 #                                                     <programs>: helper, launcher and runner; by default those of dist/.
 # tools/e2e/app/walk.sh start --fake [<place>]        The same on the fake engine, in a folder of its own. <place>: where to make it,
 #                                                     such as a small disk to be filled.
+# With OC_WALK_NEWER=<version> before it, the app finds this newer version of itself when it looks. It cannot be installed.
 # tools/e2e/app/walk.sh '<command>'                   Hand it one command and print the answer. `help` lists them.
 # tools/e2e/app/walk.sh stop
 # Run tools/ffi.sh before. One at a time for each OC_WP.
@@ -13,7 +14,7 @@ cd "$root"
 mail="$root/.run/$OC_WP-walk"
 options=(--package-path app --scratch-path ".build/swift/$OC_WP" --cache-path .cache/swift/cache
   --config-path .cache/swift/config --security-path .cache/swift/security)
-usage() { sed -n '2,9s/^# //p' "$0" >&2; exit 64; }
+usage() { sed -n '2,10s/^# //p' "$0" >&2; exit 64; }
 runs() { [ -s "$mail/pid" ] && kill -0 "$(cat "$mail/pid")" 2>/dev/null; }
 wait_for() {   # a file that the app writes
   while [ ! -e "$1" ]; do

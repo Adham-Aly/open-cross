@@ -11,6 +11,8 @@ struct DemoState: Sendable {
     var isTranslocated = false
     /// Why the core does not start.
     var startupFailure: UiMessage?
+    /// The version that the app has found.
+    var newVersion: Release?
     /// What a picture cannot get from the pointer.
     var style = CaptureStyle()
     /// Runs after the model has read the library. Setting `sheet` makes the picture that sheet.
@@ -26,4 +28,6 @@ struct DemoState: Sendable {
         model.today = Demo.now
         return model
     }
+
+    @MainActor func makeUpdates(for model: AppModel) -> Updates? { newVersion.map { Demo.updates(of: model, to: $0) } }
 }

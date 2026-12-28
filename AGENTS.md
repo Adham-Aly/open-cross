@@ -95,6 +95,6 @@ You need Xcode 27.2, Rust 1.98 or later installed with rustup, and 15 GB of free
 1. Set the version in `brand.toml` and the root `Cargo.toml`, run `cargo update --workspace --offline` and `tools/ffi.sh`, write `tools/release/notes/<version>.md`.
 2. Run `tools/check.sh --all`, then `tools/e2e/run.sh --all`, `--programs` and the damage tests with `--engine 0.9.0-rc.1` and with `--engine 0.4.0`.
 3. `tools/release/make.sh` builds the app, signs it, has it checked by Apple and puts it into `dist/release/`. What it needs: `tools/release/SIGNING.md`. `tools/release/test.sh <app>` tries an update of it from a feed on this Mac.
-4. Commit, tag `v<version>`, and publish what `make.sh` names as the latest release. Every app installs from there what is newer than itself: `OpenCross.zip`.
+4. Commit, tag `v<version>`, and publish what `make.sh` names as the latest release. Every app looks there each time it opens and offers what is newer than itself: `OpenCross.zip`.
 5. Never move or delete a released tag: the scenario `upgrade` builds that version and opens its library with the new one.
 6. Logs, keys, personal names, home folders and Windows programs never go into a commit or a release. Only the app's signature names whose certificate it is. The workflow on GitHub only builds.

@@ -39,9 +39,13 @@ import Testing
         }
         func open() async -> Walker {
             let model = AppModel(core: LiveCore(connect: connect), desktop: desktop)
-            let walker = Walker(model, desktop: desktop, pictures: mail)
+            let updates = places["OC_WALK_NEWER"].map {
+                Demo.updates(of: model, to: Release(version: $0, notes: Demo.release.notes, archive: URL(filePath: "/"), size: 1, sha256: ""), isKnown: false)
+            }
+            let walker = Walker(model, updates: updates, desktop: desktop, pictures: mail)
             model.isInFront = true
             await model.start()
+            updates?.start()
             return walker
         }
         var walker: Walker? = await open()

@@ -42,6 +42,9 @@ extension DemoState {
         update("waiting", .waiting(["“Lantern Keep”", "“Paint”"])),
         update("failed", .failed(.refused)),
         update("needs-macos", .failed(.needsMacOS("28.0"))),
+        DemoState(name: "new-version", library: Demo.library(Demo.handful), newVersion: Demo.release),
+        DemoState(name: "new-version-start", library: Demo.library([]), newVersion: Demo.release),
+        DemoState(name: "new-version-details", library: Demo.library(Demo.handful), newVersion: Demo.release) { $0.showsDetails = true },
         DemoState(name: "settings", surface: .settings) { $0.storage = Demo.storage },
         removal("removal", .ready(Demo.removal(of: Demo.handful))),
         removal("removal-one", .ready(Demo.removal(of: [Demo.rally]))),
@@ -123,6 +126,12 @@ extension DemoState {
 }
 
 extension Demo {
+    /// They find this version when they look. There is no app where they would put it.
+    @MainActor static func updates(of model: AppModel, to release: Release, isKnown: Bool = true) -> Updates {
+        let files = UpdateFiles(app: URL(filePath: "/nowhere/\(Brand.name).app"), bundleID: "\(Brand.bundleID).demo")
+        return Updates(model: model, version: "0", files: files, available: isKnown ? release : nil) { release }
+    }
+
     static let release = Release(
         version: "1.2",
         notes: """

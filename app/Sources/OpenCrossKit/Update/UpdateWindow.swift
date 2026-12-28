@@ -28,6 +28,15 @@ import SwiftUI
 
     func close() { window.close() }
 
+    /// Help, About or an alert. The model knows about everything else.
+    static var isAnotherOpen: Bool {
+        NSApp.modalWindow != nil
+            || NSApp.windows.contains { window in
+                let isPage = [WindowID.help, WindowID.acknowledgements].contains(window.identifier?.rawValue)
+                return window.isVisible && (isPage || window is NSPanel && window.styleMask.isSuperset(of: [.titled, .closable]))
+            }
+    }
+
     func windowWillClose(_ notification: Notification) { updates.dismissed() }
 }
 
@@ -38,7 +47,6 @@ private struct UpdateContent: View {
         UpdatePage(stage: updates.stage) { answer in
             switch answer {
             case .install(let release): updates.install(release)
-            case .skip(let release): updates.skip(release)
             case .again: updates.check()
             case .callOff: updates.callOff()
             case .close: updates.close()
@@ -48,7 +56,7 @@ private struct UpdateContent: View {
 }
 
 struct UpdatePage: View {
-    enum Answer { case install(Release), skip(Release), again, callOff, close }
+    enum Answer { case install(Release), again, callOff, close }
 
     let stage: Updates.Stage
     let answer: @MainActor (Answer) -> Void
@@ -114,7 +122,6 @@ struct UpdatePage: View {
             Spacer()
             ClosingDefaultButton(title: Strings.Common.ok) { answer(.close) }
         case .offered(let release):
-            Button(Strings.Update.skip) { answer(.skip(release)) }
             Spacer()
             Button(Strings.Update.later, role: .cancel) { answer(.close) }.keyboardShortcut(.cancelAction)
             Button(Strings.Update.install) { answer(.install(release)) }.keyboardShortcut(.defaultAction)

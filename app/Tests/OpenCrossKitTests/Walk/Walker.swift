@@ -19,7 +19,7 @@ import Testing
         drop PATH + PATH         several at once, also with on "Words"
         choose PATH              answers the file panel            choose PATH + PATH     choose nothing
         open settings|help|acknowledgements     another window of the app, in front until `close`
-        close                    the window opened last, or the small one of a round ? button, which a click elsewhere also closes
+        close                    the window opened last, that of an update, or the small one of a round ? button, which a click elsewhere also closes
         dark   light             how the app looks from now on
         size WIDTH HEIGHT        of the main window
         wait SECONDS             stop
@@ -33,6 +33,7 @@ import Testing
     ]
 
     private let model: AppModel
+    private let updates: Updates?
     private let desktop: WalkDesktop
     private let pictures: URL
     private let main: UnseenWindow
@@ -46,17 +47,21 @@ import Testing
     private var looks = 0, clicks = 0
     private let clicked = NSHashTable<NSWindow>.weakObjects()
 
-    init(_ model: AppModel, desktop: WalkDesktop, pictures: URL) {
+    init(_ model: AppModel, updates: Updates? = nil, desktop: WalkDesktop, pictures: URL) {
         self.model = model
+        self.updates = updates
         self.desktop = desktop
         self.pictures = pictures
         AccessibilityTree.prepare()
-        let host = NSHostingView(rootView: RootView().environment(model).captured(as: CaptureStyle()))
+        let host = NSHostingView(rootView: RootView().environment(model).environment(updates).captured(as: CaptureStyle()))
         host.sceneBridgingOptions = [.title, .toolbars]
         main = UnseenWindow(host, size: CGSize(width: 860, height: 600))
     }
 
-    private var front: NSWindow { popover ?? window.ourSheet ?? window }
+    private var front: NSWindow { popover ?? update ?? window.ourSheet ?? window }
+
+    /// The window that says that there is a newer version, and how far an update is.
+    private var update: NSWindow? { NSApp.windows.last { $0.isVisible && $0.title == Strings.Update.window } }
 
     /// The small window that a round button with a question mark opens.
     private var popover: NSWindow? { NSApp.windows.last { $0.isVisible && "\(type(of: $0))".contains("Popover") } }
@@ -69,6 +74,7 @@ import Testing
 
     /// Quits the app.
     func end() async {
+        await updates?.end()
         close()
         main.contentView = nil
         main.toolbar = nil
@@ -77,7 +83,7 @@ import Testing
     }
 
     private func close() {
-        if let popover { return popover.close() }
+        if let small = popover ?? update { return small.close() }
         other?.contentView = nil
         other?.close()
         other = nil
@@ -371,7 +377,7 @@ import Testing
         let picture = pictures.appending(path: "look-\(looks).png")
         try draw(to: picture)
         let title =
-            popover != nil ? "A small window with help is open:" : window.ourSheet != nil ? "A sheet or alert is in front of the window:" : "The window:"
+            update != nil && popover == nil ? "The window of the update is in front of the main one:" : popover != nil ? "A small window with help is open:" : window.ourSheet != nil ? "A sheet or alert is in front of the window:" : "The window:"
         var lines = [picture.path + whatHappened(), title]
         for element in AccessibilityTree(front).elements {
             var line = String(repeating: "  ", count: element.depth + 1) + "\(element.role.rawValue.dropFirst(2)) “\(element.words)”"
@@ -428,6 +434,11 @@ import Testing
             picture.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
         }
         if let popover { try draw(popover, on: size) }
+        if let update {
+            let own = update.frame.size
+            let place = CGRect(x: (size.width - own.width) / 2, y: (size.height - own.height) / 2, width: own.width, height: own.height)
+            try Self.picture(of: update).draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
+        }
         NSGraphicsContext.current?.flushGraphics()
         guard let png = canvas.representation(using: .png, properties: [:]) else { throw TestingError(description: "no PNG") }
         try png.write(to: file, options: .atomic)

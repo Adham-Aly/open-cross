@@ -28,7 +28,7 @@ struct OpenCrossApp: App {
 
     var body: some Scene {
         Window(Brand.name, id: WindowID.main) {
-            MainWindow(delegate: delegate).environment(model)
+            MainWindow(delegate: delegate).environment(model).environment(delegate.updates)
         }
         .defaultSize(width: 860, height: 600)
         .windowResizability(.contentMinSize)

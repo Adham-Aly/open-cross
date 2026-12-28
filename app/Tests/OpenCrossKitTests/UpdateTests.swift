@@ -58,6 +58,40 @@ import Testing
         await #expect(throws: CancellationError.self) { try await waiting.value }
     }
 
+    @Test func aNewerVersionIsOfferedUntilThereIsNone() async {
+        let model = await Fixture(Library(engine: Demo.library().engine, programs: [Demo.notepad], jobs: [])).model
+        var found = Demo.release
+        let files = UpdateFiles(app: URL(filePath: "/nowhere/App.app"), bundleID: "\(Brand.bundleID).test")
+        let updates = Updates(model: model, version: "1.1", files: files) { found }
+        // The window waits for the end of a question, the button in the main window does not.
+        model.sheet = .rename(Demo.notepad)
+        updates.start()
+        await eventually { updates.available == found }
+        #expect(updates.stage == .offered(found) && !updates.wasShown)
+        updates.dismissed()
+        #expect(updates.available == found)
+        await updates.end()
+
+        found = Release(version: "1.1", notes: "", archive: found.archive, size: 1, sha256: "")
+        updates.start()
+        await eventually { updates.stage == .upToDate }
+        #expect(updates.available == nil && !updates.wasShown)
+        await updates.end()
+    }
+
+    @Test func aWindowOfItsOwnOpensOnlyWhenNothingIsInTheWay() async {
+        let model = await Fixture(Library(engine: Demo.library().engine, programs: [Demo.notepad], jobs: [])).model
+        #expect(model.isAtRest)
+        model.sheet = .rename(Demo.notepad)
+        #expect(!model.isAtRest)
+        model.sheet = nil
+        model.isSettingsOpen = true
+        #expect(!model.isAtRest)
+        let installing = await Fixture(Library(engine: Demo.library().engine, programs: [], jobs: [Demo.job("j", "Paint", .installing)])).model
+        let settingUp = await Fixture(Library(engine: Demo.noEngine, programs: [], jobs: [])).model
+        #expect(!installing.isAtRest && !settingUp.isAtRest)
+    }
+
     @Test func versionsAreComparedByNumber() {
         for (newer, older) in [("0.1.1", "0.1.0"), ("0.10", "0.9.1"), ("1.0", "0.99.99"), ("1.0.0.1", "1")] {
             #expect(Version.isNewer(newer, than: older) && !Version.isNewer(older, than: newer))
