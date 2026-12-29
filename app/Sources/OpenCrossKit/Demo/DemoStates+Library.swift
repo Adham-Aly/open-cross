@@ -286,7 +286,6 @@ extension DemoState {
         changed(Demo.handful, Demo.lantern) {
             $0.state = .running
             $0.restartNeeded = true
-            $0.settings.highResolution = true
             $0.folders = [FolderView(letter: "M:", path: "/Users/you/Documents/Letters to the Editor and Other People", writable: true)]
         }
     }

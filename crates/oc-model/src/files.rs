@@ -34,6 +34,7 @@ pub struct BottleFile {
     pub previous_tree: Option<u32>,
     /// Folder under `<files>/Files/`.
     pub files_folder: String,
+    /// On in every new bottle. One from before 0.1.7 began with `false`, and nothing tells that from a choice of the person.
     pub high_resolution: bool,
     pub fast_sync: bool,
     /// Empty follows the Mac. Otherwise like `ja_JP`; old Japanese games need it.

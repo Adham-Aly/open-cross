@@ -50,6 +50,7 @@ What you add is copied, so you can delete the original. To give a program a miss
 
 - **It does not start.** OpenCross says what it found and what you can try, for example **Add the Missing File…**
 - **It starts but looks wrong.** Choose **Try a Fix…** in its details. It changes one thing at a time, and **Undo All** takes everything back.
+- **It runs slowly.** Turn off **High resolution** in its details. It is on for every program you add.
 - **Steam takes long the first time.** It updates itself first, which takes a few minutes. Sometimes it gets stuck. OpenCross then closes it and opens it again once by itself, and if that does not help, it asks you what to do.
 - **Still no luck?** Choose **Copy Report…**, read it, and paste it into an [issue](https://github.com/adham-aly/open-cross/issues). It leaves out your user name and the name of your Mac. No report is ever sent by itself.
 

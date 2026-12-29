@@ -223,7 +223,7 @@ fn new_bottle(cx: &Context<'_>, job: &JobFile, steam: bool, prepared: &Prepared)
         live_tree: 0,
         previous_tree: None,
         files_folder: cx.store.files_folder_for(&job.title, file)?,
-        high_resolution: false,
+        high_resolution: true,
         fast_sync: true,
         language: prepared.language.clone(),
         runtimes: Default::default(),

@@ -267,7 +267,7 @@ pub(crate) mod tests {
             live_tree: 1,
             previous_tree: None,
             files_folder: "Test".into(),
-            high_resolution: false,
+            high_resolution: true,
             fast_sync: true,
             language: String::new(),
             runtimes: Default::default(),

@@ -65,8 +65,10 @@ class Library:
 
         # Every setting is another than the usual one, and two folders are shared.
         made["adjusted"] = program = t.install(t.fixtures.hello())
+        # Which one that is depends on the version.
+        high_resolution = str(not program["settings"]["high_resolution"]).lower()
         t.ocx("set", program["id"], "graphics=compatible", "maths=exact", "hide_direct3d12=true", "apple_opengl=true",
-              "performance_overlay=true", "high_resolution=true", "fast_sync=false", "language=ja_JP",
+              "performance_overlay=true", f"high_resolution={high_resolution}", "fast_sync=false", "language=ja_JP",
               'arguments=--close-after 600000', "env=FX_ONE=1 = one", "env=FX_TWO=zwei")
         for name, flags in (("Read Me", ()), ("Écrits 総計", ("--write",))):
             (t.mac / name).mkdir()

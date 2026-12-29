@@ -533,7 +533,7 @@ fn every_fix_that_fails_leaves_everything_as_it_was() {
     let program = p.id.parse().unwrap();
     // What a person has set stays, whatever is tried.
     let mut settings = p.settings.clone();
-    (settings.performance_overlay, settings.high_resolution) = (true, true);
+    (settings.performance_overlay, settings.high_resolution) = (true, false);
     s.app.save_settings(&p.id, settings).unwrap();
     let l = s.layout();
     let bottle: BottleId = p.bottle.parse().unwrap();

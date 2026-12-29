@@ -406,6 +406,7 @@ fn undo() {
     let id = bench.install_app(&app(), None).unwrap().bottle;
     assert_eq!(bench.undo(id).unwrap_err().code, Code::SettingRefused);
     let first = bench.only_bottle();
+    assert!(first.high_resolution, "a new program starts with it");
 
     // The update moves the program and brings another one.
     let update = Behaviour {
@@ -430,7 +431,7 @@ fn undo() {
     bench
         .store
         .update(id, &mut |b| {
-            b.high_resolution = true;
+            b.high_resolution = false;
             b.programs[0].settings.apple_opengl = true;
             Ok(())
         })
@@ -444,7 +445,7 @@ fn undo() {
         (b.programs[0].id, target(&b.programs[0])),
         (first.programs[0].id, target(&first.programs[0]))
     );
-    assert!(b.high_resolution && b.programs[0].settings.apple_opengl);
+    assert!(!b.high_resolution && b.programs[0].settings.apple_opengl);
     assert!(bench.store.receipt(id, installed.programs[1]).unwrap().is_none());
     assert_eq!(bench.undo(id).unwrap_err().code, Code::SettingRefused);
 

@@ -33,7 +33,7 @@ import Testing
             Self.settings {
                 $0 = SettingsView(
                     graphics: "alternative", maths: "fast", hideDirect3d12: true, appleOpengl: true, oldProgramMode: true,
-                    performanceOverlay: true, arguments: "--launcher", environment: ["A=1"], highResolution: true, fastSync: false,
+                    performanceOverlay: true, arguments: "--launcher", environment: ["A=1"], highResolution: false, fastSync: false,
                     language: "de_DE")
             })
         #expect(!draft.isDefault)
@@ -41,7 +41,7 @@ import Testing
         #expect(draft.isDefault)
         let expected = Self.settings {
             $0.arguments = "--launcher"
-            $0.highResolution = true
+            $0.highResolution = false
         }
         #expect(draft.result == expected, "the arguments of the installer's shortcut and the switch in the details stay")
     }

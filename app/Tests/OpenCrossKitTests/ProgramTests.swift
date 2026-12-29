@@ -139,8 +139,8 @@ import Testing
         #expect(fixture.core.calls == ["startup"], "nothing changed, nothing to do")
         await fixture.model.rename(notepad, to: " Notes ")
         #expect(try fixture.notepad.name == "Notes")
-        await fixture.model.setHighResolution(true, for: notepad)
-        #expect(try fixture.notepad.settings.highResolution)
+        await fixture.model.setHighResolution(false, for: notepad)
+        #expect(try !fixture.notepad.settings.highResolution)
         await fixture.model.duplicate(try fixture.notepad)
         #expect(fixture.model.library.programs.count == 9)
         await fixture.model.undoInstall(of: notepad)
@@ -288,11 +288,11 @@ import Testing
         let fixture = await Fixture()
         let notepad = try fixture.notepad
         // The second press comes before the first is saved.
-        let presses = [true, false, true, false].map { on in Task { await fixture.model.setHighResolution(on, for: notepad) } }
+        let presses = [false, true, false, true].map { on in Task { await fixture.model.setHighResolution(on, for: notepad) } }
         for press in presses { await press.value }
         #expect(fixture.core.calls.filter { $0.hasPrefix("saveSettings") }.count == 4)
         await fixture.model.rename(notepad, to: "Notes")
-        #expect(try fixture.notepad.settings.highResolution == false)
+        #expect(try fixture.notepad.settings.highResolution)
         #expect(try fixture.notepad.name == "Notes")
     }
 

@@ -28,9 +28,6 @@ def opengl_and_overlay(t, probes):
 def high_resolution(t, probes):
     aware = probes.install("dpi-aware-x64", windows=True)
     plain = probes.install("scale-x86", windows=True)
-    run(t, aware).has(t, "window dpi 96")
-    for program in (aware, plain):
-        change(t, program, "high_resolution=true")
     run(t, aware).has(t, "window dpi 192")
     run(t, plain).has(t, "system dpi 96")  # the engine enlarges what does not handle scaling
     change(t, aware, "high_resolution=false")

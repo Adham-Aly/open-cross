@@ -240,7 +240,7 @@ fn settings(b: &BottleFile, p: &ProgramEntry) -> String {
         (s.apple_opengl, "Apple's OpenGL"),
         (s.old_program_mode, "older-program mode"),
         (s.performance_overlay, "performance overlay"),
-        (b.high_resolution, "high resolution"),
+        (!b.high_resolution, "high resolution off"),
         (!b.fast_sync, "safer timing"),
     ] {
         if on {

@@ -77,7 +77,7 @@ extension SettingsView {
     /// What "Restore Defaults" goes back to.
     static let defaults = SettingsView(
         graphics: "automatic", maths: "automatic", hideDirect3d12: false, appleOpengl: false, oldProgramMode: false,
-        performanceOverlay: false, arguments: "", environment: [], highResolution: false, fastSync: true, language: ""
+        performanceOverlay: false, arguments: "", environment: [], highResolution: true, fastSync: true, language: ""
     )
 }
 

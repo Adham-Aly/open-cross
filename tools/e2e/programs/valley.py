@@ -30,6 +30,7 @@ ARGUMENTS = (
     " -sound_app null -video_app {app} -video_multisample 0 -video_resizable 1 -video_fullscreen 0 -video_mode -1"
     " -video_width {width} -video_height {height} -extern_define ,RELEASE,LANGUAGE_EN,QUALITY_MEDIUM -extern_plugin ,GPUMonitor"
 )
+# Without high resolution, so that what is measured can be compared with earlier numbers.
 USUAL = {
     "graphics": "automatic", "maths": "automatic", "hide_direct3d12": "false", "apple_opengl": "false",
     "old_program_mode": "false", "performance_overlay": "false", "fast_sync": "true", "high_resolution": "false",

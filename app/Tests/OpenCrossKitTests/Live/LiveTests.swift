@@ -146,10 +146,10 @@ import Testing
         try await Live.run { live in
             let model = live.model
             let game = try await live.install(try live.home.program("Game Setup.exe", .installs(["Game": .runsUntilStopped])))
-            for on in [true, false, true] { Task { await model.setHighResolution(on, for: game) } }
+            for on in [false, true, false] { Task { await model.setHighResolution(on, for: game) } }
             await Task.yield()
             var settings = game.settings
-            settings.highResolution = true
+            settings.highResolution = false
             settings.arguments = "-window \"two words\""
             settings.environment = ["LEVEL=3"]
             settings.maths = "exact"

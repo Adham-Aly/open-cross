@@ -485,7 +485,7 @@ fn install_rename_and_stop_at_the_same_time() {
         });
         t.spawn(|| {
             let mut settings = p.settings.clone();
-            settings.high_resolution = true;
+            settings.high_resolution = false;
             while Instant::now() < end {
                 s.app.save_settings(&p.id, settings.clone()).unwrap();
             }
@@ -493,7 +493,7 @@ fn install_rename_and_stop_at_the_same_time() {
     });
     let b = s.bottle(&p);
     let names: Vec<_> = b.programs.iter().map(|p| p.name.as_str()).collect();
-    assert_eq!((names, b.high_resolution), (vec!["Last", "Extra"], true));
+    assert_eq!((names, b.high_resolution), (vec!["Last", "Extra"], false));
     let rules = fs::read_to_string(s.layout().rules(b.id)).unwrap();
     assert!(rules.contains("Last:") && rules.contains("Extra:"), "{rules}");
     let launcher = s.program(&p.id).launcher_path.unwrap();

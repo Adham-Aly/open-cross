@@ -571,7 +571,7 @@ fn a_games_settings_need_no_new_start_of_steam() {
     s.app.save_settings(&game(&s).unwrap().id, settings).unwrap();
     assert!(!s.program(&steam.id).restart_needed);
     let settings = SettingsView {
-        high_resolution: true,
+        high_resolution: !steam.settings.high_resolution,
         ..steam.settings.clone()
     };
     s.app.save_settings(&steam.id, settings).unwrap();

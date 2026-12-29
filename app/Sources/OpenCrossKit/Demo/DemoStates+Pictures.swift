@@ -19,7 +19,6 @@ extension DemoState {
     private static let shelf: [ProgramView] = {
         var open = Demo.lantern
         open.state = .running
-        open.settings.highResolution = true
         return [open, Demo.editor, Demo.rally, Demo.audio, Demo.tide, Demo.moth, Demo.archive]
     }()
 }

@@ -307,7 +307,7 @@ class Settings(Operation):
     engines = ("fake",)
     may_run = True
     CHANGES = {
-        "name": "Fx Renamed", "language": "fr_CA", "high_resolution": "true", "arguments": "--one 'two three'", "env": "FX=1",
+        "name": "Fx Renamed", "language": "fr_CA", "high_resolution": "false", "arguments": "--one 'two three'", "env": "FX=1",
         "maths": "exact", "fast_sync": "false",
     }
 
